@@ -8,16 +8,17 @@
 
 datetime, date, time, currency를 primitive literal로 지원한다.
 
-- datetime: instant (UTC), ISO 8601
-- date: local, 타임존 포함, ISO 8601
-- time: local, 타임존 포함, ISO 8601
+- datetime: instant (UTC), ISO 8601 문자열
+- date: 날짜 값 + IANA 타임존 (`{ "value": "2024-01-15", "timezone": "Asia/Seoul" }`)
+- time: 시간 값 + IANA 타임존 (`{ "value": "09:30:00", "timezone": "Asia/Seoul" }`)
 - currency: amount + 통화코드
 
-현재는 비교 연산만 지원하며, 타임존 변환이나 환율 변환은 후속으로 한다.
+현재는 비교 연산만 지원하며, 타임존 변환이나 환율 변환은 후속으로 한다. 타임존은 IANA 이름을 사용한다.
 
 ### 제약 조건
 
-- ISO 8601: 플랫폼 간 호환성을 위해 표준 표현을 따른다
+- datetime은 ISO 8601 UTC 형식
+- date/time의 날짜·시간 값은 ISO 8601, 타임존은 IANA 이름 (예: `Asia/Seoul`)
 
 ### 전제 조건
 
@@ -34,3 +35,8 @@ datetime, date, time, currency를 primitive literal로 지원한다.
 
 - [[type-system]] - primitive literal에 4개 타입이 추가된다
 - [[evaluator]] - 날짜/통화 비교 로직을 내장해야 한다
+
+## 보류 사항
+
+- 이종 통화 비교 시 처리 방식 (에러, null, 불가 등) 미정
+- 타임존 없는 순수 날짜(예: 생년월일) 표현 필요성 미정
