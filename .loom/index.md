@@ -49,3 +49,4 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0005-single-object-context]] — 컨텍스트를 단일 객체로
 - [[0006-trait-for-type-operator-relation]] — trait으로 타입-연산자 관계 정의
 - [[0007-two-phase-error-handling]] — validation(diagnostic) + evaluation(Result) 2단계 에러 처리
+- [[0008-no-timezone-free-date]] — 타임존 없는 순수 날짜를 도입하지 않는다
