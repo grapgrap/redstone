@@ -7,7 +7,8 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 ### 핵심
 
 - [[ast]] — JSON-직렬화 가능한 표현식 트리. 프로젝트의 중심 계약
-- [[evaluator]] — AST를 컨텍스트에 대해 평가하는 실행기
+- [[validator]] — AST의 구조적 정합성을 context 없이 검증하는 정적 분석기
+- [[evaluator]] — AST를 컨텍스트에 대해 평가하는 실행기. Result 모델로 에러 반환
 
 ### 데이터
 
@@ -23,15 +24,20 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 ## 관계
 
 ```
-context ──주입──▶ evaluator ◀──입력── ast
-                     │
-              ┌──────┴──────┐
-              ▼              ▼
-          operator        function
-              │              │
-           trait         파라미터 타입 선언
-              │
-          type-system
+                         ast
+                          │
+                  ┌───────┴───────┐
+                  ▼               ▼
+              validator       evaluator ◀──주입── context
+             (diagnostic)    (Result)
+                                │
+                         ┌──────┴──────┐
+                         ▼              ▼
+                     operator        function
+                         │              │
+                      trait         파라미터 타입 선언
+                         │
+                     type-system
 ```
 
 ## Decisions
@@ -42,3 +48,4 @@ context ──주입──▶ evaluator ◀──입력── ast
 - [[0004-function-registry-pattern]] — 내장 함수를 레지스트리 패턴으로
 - [[0005-single-object-context]] — 컨텍스트를 단일 객체로
 - [[0006-trait-for-type-operator-relation]] — trait으로 타입-연산자 관계 정의
+- [[0007-two-phase-error-handling]] — validation(diagnostic) + evaluation(Result) 2단계 에러 처리

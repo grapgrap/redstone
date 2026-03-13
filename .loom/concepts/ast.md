@@ -31,6 +31,7 @@ JSON-직렬화 가능한 표현식 트리. Redstone의 중심 계약이며, 모�
 
 ## 관련 컨셉
 
+- [[validator]] - AST의 구조적 정합성을 검증한다
 - [[evaluator]] - AST를 입력받아 평가한다
 - [[type-system]] - AST 노드가 표현할 수 있는 값의 종류를 정의한다
 - [[context]] - identifier 노드가 해석되는 데이터 환경

@@ -10,29 +10,33 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 
 - AST와 컨텍스트 데이터를 입력하면, 표현식을 평가하여 결과를 반환한다
 - 함수 레지스트리를 보유하고, function 노드를 만나면 해당 구현을 실행한다
+- 평가 실패 시 Result 타입으로 근본 원인(카테고리 + 위치 + 맥락)을 반환한다
 
 ## 동작 원리
 
 ### 역할
 
 - AST 순회: 노드 트리를 탐색한다
+- identifier 해석: identifier 노드를 스코프 → 루트 컨텍스트 순서로 해석한다
 - 함수 레지스트리: 함수 이름과 구현의 매핑을 관리한다
 - 스코프 관리: 함수가 도입하는 새로운 스코프를 처리한다
 
 ### 핵심 동작
 
 - 리터럴 노드 → 자기 자신으로 평가
-- reference 노드 → 컨텍스트에서 경로 탐색
+- identifier 노드 → 컨텍스트/스코프에서 이름 해석
 - operator 노드 → 피연산자 평가 후 연산 수행
 - function 노드 → 레지스트리에서 구현을 찾아 실행
 
 ## 트레이드오프
 
 - eval()을 사용하지 않는다. 다국어 포팅을 위해 각 플랫폼이 evaluator를 독립 구현한다
-- 비동기 모델은 아직 결정되지 않았다 (AST에 비동기 노드를 둘지, evaluator 구현에서 처리할지)
+- AST의 구조적 검증은 evaluator의 책임이 아니다. [[validator]]가 사전에 수행한다. evaluator는 validation을 통과한 AST만 평가한다
+- 에러 전파 시 근본 원인만 전달한다. 에러 체인은 AST 구조의 중복 표현이므로 만들지 않는다
 
 ## 관련 컨셉
 
 - [[ast]] - evaluator의 입력
-- [[context]] - evaluator가 reference를 해석하는 데이터 환경
+- [[context]] - evaluator가 identifier를 해석하는 데이터 환경
 - [[function]] - evaluator가 레지스트리를 통해 실행한다
+- [[validator]] - evaluator에 앞서 AST의 구조적 정합성을 검증한다
