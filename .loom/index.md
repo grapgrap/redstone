@@ -55,3 +55,7 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0007-two-phase-error-handling]] — validation(diagnostic) + evaluation(Result) 2단계 에러 처리
 - [[0008-no-timezone-free-date]] — 타임존 없는 순수 날짜를 도입하지 않는다
 - [[0009-function-registry-as-shared-dependency]] — 함수 레지스트리를 독립적 공유 의존성으로
+- [[0010-async-transparent-to-ast]] — AST는 비동기를 모른다, evaluator가 투명하게 처리
+- [[0011-short-circuit-evaluation]] — 논리 연산자는 단축 평가한다
+- [[0012-lambda-for-scope-binding]] — 스코프 바인딩을 위해 lambda 노드를 도입한다
+- [[0013-build-over-existing-solutions]] — 기존 솔루션(JsonLogic, CEL, FEEL, GraalJS, GoRules) 대신 자체 구축한다
