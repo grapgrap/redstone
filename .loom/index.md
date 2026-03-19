@@ -64,3 +64,5 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0017-name-resolution-failure-returns-null]] — 이름 해석 실패는 null을 반환한다
 - [[0018-parameterized-trait-for-type-pairs]] — trait을 상대 타입으로 매개변수화한다
 - [[0019-explicit-coercion-only]] — 형변환은 명시적 함수 호출로만 수행한다
+- ~~[[0020-division-by-zero-returns-infinity]]~~ — 폐기, 0022로 대체
+- [[0022-division-by-zero-is-error]] — 0으로 나누기는 에러다 (JSON 직렬화와 Infinity 충돌)
