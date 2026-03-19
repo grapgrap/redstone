@@ -67,3 +67,4 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - ~~[[0020-division-by-zero-returns-infinity]]~~ — 폐기, 0022로 대체
 - [[0022-division-by-zero-is-error]] — 0으로 나누기는 에러다 (JSON 직렬화와 Infinity 충돌)
 - [[0021-container-structural-equality]] — container는 구조적 동등 비교(deep equal)만 지원한다
+- [[0023-bracket-operator-array-index-only]] — [] 연산자는 배열 인덱스 접근 전용이다
