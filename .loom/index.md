@@ -63,3 +63,4 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0016-truthiness-boolean-and-null-only]] — 논리 연산은 boolean과 null만 허용한다
 - [[0017-name-resolution-failure-returns-null]] — 이름 해석 실패는 null을 반환한다
 - [[0018-parameterized-trait-for-type-pairs]] — trait을 상대 타입으로 매개변수화한다
+- [[0019-explicit-coercion-only]] — 형변환은 명시적 함수 호출로만 수행한다
