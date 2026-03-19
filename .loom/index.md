@@ -59,3 +59,4 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0012-lambda-for-scope-binding]] — 스코프 바인딩을 위해 lambda 노드를 도입한다
 - [[0013-build-over-existing-solutions]] — 기존 솔루션(JsonLogic, CEL, FEEL, GraalJS, GoRules) 대신 자체 구축한다
 - [[0014-evaluator-trait-relationship]] — evaluator는 trait을 직접 참조한다 (calibrate 교정)
+- [[0015-heterogeneous-currency-comparison-error]] — 이종 통화 비교는 모든 연산에서 에러다
