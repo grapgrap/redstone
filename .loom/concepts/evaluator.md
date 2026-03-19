@@ -39,5 +39,6 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 
 - [[ast]] - evaluator의 입력
 - [[context]] - evaluator가 identifier를 해석하는 데이터 환경
+- [[trait]] - 연산자 평가 시 피연산자 타입의 trait 구현 여부를 확인한다
 - [[function]] - evaluator가 레지스트리를 통해 실행한다
 - [[validator]] - evaluator에 앞서 AST의 구조적 정합성을 검증한다
