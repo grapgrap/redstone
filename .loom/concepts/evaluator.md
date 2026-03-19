@@ -25,7 +25,7 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 
 - 리터럴 노드 → 자기 자신으로 평가
 - identifier 노드 → 컨텍스트/스코프에서 이름 해석. 없으면 null 반환. null에 대한 속성 접근도 null (전파)
-- operator 노드 → 피연산자 평가 후 연산 수행. 논리 연산자(`and`, `or`)는 단축 평가하며, 피연산자는 boolean과 null만 허용한다
+- operator 노드 → (좌항 타입, 우항 타입) 쌍으로 trait 구현을 조회하여 연산 수행. 논리 연산자(`and`, `or`)는 단축 평가하며, 피연산자는 boolean과 null만 허용한다
 - function 노드 → 레지스트리에서 구현을 찾아 실행. 함수 구현이 비동기인 경우 투명하게 처리한다
 - lambda 노드 → 직접 평가되지 않는다. 함수가 lambda 인자를 받으면, params를 스코프에 바인딩하고 body를 평가한다
 
@@ -39,6 +39,6 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 
 - [[ast]] - evaluator의 입력
 - [[context]] - evaluator가 identifier를 해석하는 데이터 환경
-- [[trait]] - 연산자 평가 시 피연산자 타입의 trait 구현 여부를 확인한다
+- [[trait]] - (좌항, 우항) 타입 쌍으로 trait 구현을 조회하고 연산을 수행한다
 - [[function]] - evaluator가 레지스트리를 통해 실행한다
 - [[validator]] - evaluator에 앞서 AST의 구조적 정합성을 검증한다
