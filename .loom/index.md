@@ -19,7 +19,7 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 
 - [[operator]] — 연산 기호, trait에 의해 그룹화, 신택스 슈거 포함
 - [[function]] — 이름 기반 호출, 레지스트리 패턴으로 확장 가능
-- [[trait]] — 타입과 연산자를 연결하는 행위 계약
+- [[trait]] — 타입과 연산자, 타입과 형변환을 연결하는 행위 계약
 
 ## 관계
 
@@ -68,3 +68,4 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0022-division-by-zero-is-error]] — 0으로 나누기는 에러다 (JSON 직렬화와 Infinity 충돌)
 - [[0021-container-structural-equality]] — container는 구조적 동등 비교(deep equal)만 지원한다
 - [[0023-bracket-operator-array-index-only]] — [] 연산자는 배열 인덱스 접근 전용이다
+- [[0024-trait-based-type-conversion]] — 형변환은 trait 기반 구조적 계약, From만 우선, TryFrom 보류
