@@ -1,6 +1,6 @@
 # Type System
 
-AST 노드가 표현할 수 있는 값의 종류를 정의한다.
+AST 노드가 표현할 수 있는 값의 종류를 정의한다. 각 type은 자기 자신의 존재와 구조를 선언한다.
 
 ## 목적
 
@@ -11,6 +11,7 @@ AST 노드가 표현할 수 있는 값의 종류를 정의한다.
 - 날짜와 통화를 네이티브 값으로 표현하면, 별도의 파싱/변환 없이 비교 연산을 수행할 수 있다
 - JSON-직렬화된 AST를 다른 플랫폼에서 역직렬화해도 타입 정보가 보존된다
 - 날짜/시간은 IANA 타임존 이름과 함께 저장하여 타임존 문맥을 보존한다
+- 구조체 타입(currency, date, time)은 내부 필드를 선언하며, access 노드로 필드에 접근할 수 있다
 
 ## 동작 원리
 
@@ -18,18 +19,24 @@ AST 노드가 표현할 수 있는 값의 종류를 정의한다.
 
 리터럴은 `{ "type": ..., "value": ... }` 형태로 표현된다. date/time/currency는 value가 구조체이다.
 
+모든 값은 type이다. 내장 타입이든 커스텀 타입이든 동일한 등록 메커니즘으로 다룬다:
+
+- **스칼라**: 내부 필드 없음 — string, number, boolean, null, datetime
+- **구조체**: 내부 필드 있음 — currency, date, time
+- **컨테이너**: 별도 메커니즘 (index 노드, context schema) — array, object
+
 **Primitive Literal** — 순수 값
 
-| type       | value 형태                             | 비고                          |
+| type       | value 형태                             | 필드                          |
 | ---------- | -------------------------------------- | ----------------------------- |
-| `string`   | `"hello"`                              |                               |
-| `number`   | `42`, `3.14`                           | 유한한 숫자만 (Infinity/NaN 제외) |
-| `boolean`  | `true`, `false`                        |                               |
-| `null`     | 없음                                   |                               |
-| `datetime` | `"2024-01-15T09:30:00Z"`                              | instant, UTC, ISO 8601 |
-| `date`     | `{ "date": "2024-01-15", "timezone": "Asia/Seoul" }`  | 날짜 + IANA 타임존     |
-| `time`     | `{ "time": "09:30:00", "timezone": "Asia/Seoul" }`    | 시간 + IANA 타임존     |
-| `currency` | `{ "amount": 1000, "code": "KRW" }`                   | 금액 + 통화코드        |
+| `string`   | `"hello"`                              | 없음                          |
+| `number`   | `42`, `3.14`                           | 없음. 유한한 숫자만 (Infinity/NaN 제외) |
+| `boolean`  | `true`, `false`                        | 없음                          |
+| `null`     | 없음                                   | 없음                          |
+| `datetime` | `"2024-01-15T09:30:00Z"`                              | 없음. instant, UTC, ISO 8601 |
+| `date`     | `{ "date": "2024-01-15", "timezone": "Asia/Seoul" }`  | date(string), timezone(string) |
+| `time`     | `{ "time": "09:30:00", "timezone": "Asia/Seoul" }`    | time(string), timezone(string) |
+| `currency` | `{ "amount": 1000, "code": "KRW" }`                   | amount(number), code(string)   |
 
 **Container Expression** — 내부에 표현식 노드를 포함
 
@@ -43,14 +50,19 @@ AST 노드가 표현할 수 있는 값의 종류를 정의한다.
 - Primitive: 자기 자신으로 평가된다
 - Container: 내부 표현식 노드를 각각 평가한 뒤 배열/객체로 조립한다
 - Container는 동등 비교(deep equal)를 지원한다. array는 순서와 요소가 일치해야 동등하고, object는 키-값 쌍이 일치하면 동등하다 (키 순서 무관)
+- 구조체 타입의 필드는 access 노드로 접근 가능하다. 어떤 필드가 유효한지는 type 정의가 결정한다
 
 ## 트레이드오프
 
 - 형변환(타입 간 변환)은 trait 기반 구조적 계약으로 정의된다. 암묵적 형변환은 없으며, 형변환은 항상 성공한다. 정보 손실 변환(lossy)은 허용한다
 - 값 변환(타임존 변환, 환율 변환 등 타입은 유지하고 값을 변환하는 것)은 함수로 표현될 수 있다
 - number는 유한한 숫자만 포함한다. JSON이 Infinity/NaN을 표현할 수 없으므로, AST의 JSON 직렬화 약속과 충돌을 방지한다
+- type의 정의는 구조(필드)와 행위(trait)로 구성된다. 구조는 type 정의에 포함되어 정의 시점에 확정된다(닫힘). 행위는 trait으로 분리되어 외부에서 부착 가능하다(열림)
+- type의 구조 선언은 [[schema]]에 속하지 않는다. type은 보편적(currency는 어디서든 동일)이고, schema는 type을 참조하여 특정 데이터 환경을 기술한다
 
 ## 관련 컨셉
 
 - [[ast]] - 타입 시스템은 AST 리터럴 노드의 형태를 정의한다
-- [[trait]] - 타입이 trait을 구현하여 연산자 지원을 선언한다
+- [[trait]] - 타입이 trait을 구현하여 연산자 지원을 선언한다 (행위)
+- [[schema]] - schema는 type을 참조하여 데이터의 형태를 기술한다. type은 schema 없이도 존재한다
+- [[validator]] - type의 구조 정보를 사용하여 access 노드의 필드 접근을 검증한다
