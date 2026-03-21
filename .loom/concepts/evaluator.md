@@ -24,7 +24,9 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 ### 핵심 동작
 
 - 리터럴 노드 → 자기 자신으로 평가
-- identifier 노드 → 컨텍스트/스코프에서 이름 해석. 없으면 null 반환. null에 대한 속성 접근도 null (전파)
+- identifier 노드 → 컨텍스트/스코프에서 이름 해석. 없으면 null 반환
+- access 노드 → object를 평가한 뒤 property로 속성을 찾는다. 해당 속성이 없으면 null, null에 대한 속성 접근도 null (전파)
+- index 노드 → object와 index를 각각 평가한 뒤, 배열 요소를 접근한다
 - operator 노드 → (좌항 타입, 우항 타입) 쌍으로 trait 구현을 조회하여 연산 수행. 논리 연산자(`and`, `or`)는 단축 평가하며, 피연산자는 boolean과 null만 허용한다
 - function 노드 → 레지스트리에서 구현을 찾아 실행. 함수 구현이 비동기인 경우 투명하게 처리한다
 - lambda 노드 → 직접 평가되지 않는다. 함수가 lambda 인자를 받으면, params를 스코프에 바인딩하고 body를 평가한다

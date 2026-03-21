@@ -18,7 +18,7 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 
 ### 표현식
 
-- [[operator]] — 연산 기호, trait에 의해 그룹화, 신택스 슈거 포함
+- [[operator]] — trait 기반 연산 기호 (산술, 비교, 논리). 신택스 슈거 포함
 - [[function]] — 이름 기반 호출, 레지스트리 패턴으로 확장 가능
 - [[trait]] — 타입과 연산자, 타입과 형변환을 연결하는 행위 계약
 
@@ -42,6 +42,10 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
               │    └──────── 주입 ─────────┘
               │
               └──────── 검증 ──▶ operator
+
+access/index: ast의 별도 노드 타입. operator(trait 기반)와 분리
+              access — object(표현식) + property(문자열)
+              index  — object(표현식) + index(표현식)
 
 schema: context ──기술──▶ schema ──주입──▶ validator
         schema ──참조(약한 결합)──▶ type-system
@@ -73,9 +77,10 @@ schema: context ──기술──▶ schema ──주입──▶ validator
 - ~~[[0020-division-by-zero-returns-infinity]]~~ — 폐기, 0022로 대체
 - [[0022-division-by-zero-is-error]] — 0으로 나누기는 에러다 (JSON 직렬화와 Infinity 충돌)
 - [[0021-container-structural-equality]] — container는 구조적 동등 비교(deep equal)만 지원한다
-- [[0023-bracket-operator-array-index-only]] — [] 연산자는 배열 인덱스 접근 전용이다
+- [[0023-bracket-operator-array-index-only]] — 인덱스 접근은 배열 전용이다 (0029에서 index 노드로 분리)
 - [[0024-trait-based-type-conversion]] — 형변환은 trait 기반 구조적 계약, From만 우선, TryFrom 보류
 - [[0025-context-schema-own-format]] — context 스키마는 Redstone 자체 형식, JSON 직렬화 가능, 커스텀 타입 확장에 열림
 - [[0026-schema-type-registry-loose-coupling]] — 스키마와 타입 레지스트리는 약한 결합, 타입 정의는 나중에 등록 가능
 - [[0027-trait-declares-return-type]] — trait 계약에 반환 타입을 포함한다. 풀 타입 추론의 근거
 - [[0028-validator-schema-based-type-checking]] — validator는 schema 기반 타입 검증을 수행한다. optional=T|null, 미정의 타입 연산=에러
+- [[0029-access-index-separate-node-types]] — 속성 접근(access)과 인덱스 접근(index)은 operator가 아닌 별도 노드 타입이다

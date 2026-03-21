@@ -4,11 +4,11 @@
 
 ## 목적
 
-identifier 노드와 속성 접근 연산자가 참조할 데이터를 제공한다.
+identifier 노드와 access 노드가 참조할 데이터를 제공한다.
 
 ### 핵심 시나리오
 
-- `{ "user": { "name": "김철수" } }`를 컨텍스트로 주입하면, identifier `user`에 `.` 연산자로 `name`을 접근하여 `"김철수"`로 평가된다
+- `{ "user": { "name": "김철수" } }`를 컨텍스트로 주입하면, identifier `user`에 access 노드로 `name`을 접근하여 `"김철수"`로 평가된다
 - 함수가 lambda 인자를 통해 새로운 스코프를 도입하면, lambda의 params가 스코프 체인에 추가된다
 
 ## 동작 원리

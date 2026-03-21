@@ -25,12 +25,15 @@ AST의 정합성을 실행 전에 검증하는 정적 분석기. schema 유무�
 **구조 검증** (schema 불필요):
 - 노드 구조 검증: 필수 필드 존재, 노드 타입 형태
 - 연산자 검증: 피연산자 수, 알 수 없는 연산자
+- access 검증: object가 유효한 표현식인지, property가 문자열인지
+- index 검증: object와 index가 유효한 표현식인지
 - 함수 검증: 레지스트리 존재 여부, 인자 수
 - lambda 검증: params가 유효한 identifier인지, body가 유효한 표현식인지
 
 **타입 검증** (schema 주입 시):
-- 타입 추론: 리프(schema, 리터럴) → 연산자(trait 반환 타입) → 함수(반환 타입 메타데이터) 순으로 각 노드의 타입을 추론한다
+- 타입 추론: 리프(schema, 리터럴) → access/index(구조 탐색) → 연산자(trait 반환 타입) → 함수(반환 타입 메타데이터) 순으로 각 노드의 타입을 추론한다
 - identifier 해석 검증: schema에 없는 이름이면 에러
+- access 타입 검증: property가 schema에 존재하는지, object의 타입이 속성 접근을 지원하는지
 - 연산자 타입 호환성: trait이 해당 타입 쌍을 지원하지 않으면 에러
 - 함수 인자 타입: 함수 선언과 실제 인자 타입의 불일치 검증
 - optional 필드: `T | null`로 취급한다. null에 대한 trait이 없으면 직접 연산은 에러. 함수(coalesce 등)로 명시적 처리 필요
