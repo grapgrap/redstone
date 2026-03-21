@@ -21,7 +21,7 @@
 - trait으로 타입-연산자 관계를 정의한다 ([[0006-trait-for-type-operator-relation]])
 - trait을 상대 타입으로 매개변수화한다 ([[0018-parameterized-trait-for-type-pairs]])
 - 암묵적 형변환은 도입하지 않는다 ([[0019-explicit-coercion-only]])
-- context가 스키마(형태 정보)를 가진다 ([[0025-context-schema-own-format]]) — validator가 소스 타입을 추론하여 변환 유효성을 정적 검증할 수 있다
+- context가 스키마(형태 정보)를 가진다 ([[0025-context-schema-own-format]], [[0026-schema-type-registry-loose-coupling]]) — validator가 소스 타입을 추론하여 변환 유효성을 정적 검증할 수 있다
 
 ## 대안
 

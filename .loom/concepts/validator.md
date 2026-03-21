@@ -29,12 +29,14 @@ AST의 구조적 정합성을 context 없이 검증하는 정적 분석기.
 
 ## 트레이드오프
 
-- context 데이터에 의존하는 에러(identifier 해석 실패, 런타임 타입 불일치)는 validator의 범위가 아니다. 이것은 [[evaluator]]의 책임이다
-- 타입 추론은 하지 않는다
+- context 데이터 자체에 의존하는 에러(런타임 값에 따른 분기)는 validator의 범위가 아니다. 이것은 [[evaluator]]의 책임이다
+- schema가 주입되면 identifier 해석 실패(오타), 타입 기반 연산 유효성 등을 정적으로 검증할 수 있다. schema가 없으면 AST 구조 검증만 수행한다
+- validator는 타입을 추론하지 않는다. schema가 제공하는 타입 정보를 사용할 뿐이다
 
 ## 관련 컨셉
 
 - [[ast]] - validator의 입력
+- [[schema]] - context 스키마를 입력으로 받아 정적 검증 범위를 확장한다
 - [[evaluator]] - validator를 통과한 AST를 평가한다
 - [[function]] - 함수 레지스트리를 주입받아 함수 존재 여부와 인자 수를 검증한다
 - [[operator]] - 연산자의 구조적 유효성을 검증한다

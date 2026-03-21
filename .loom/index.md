@@ -74,3 +74,4 @@ schema: context ──기술──▶ schema ──주입──▶ validator
 - [[0023-bracket-operator-array-index-only]] — [] 연산자는 배열 인덱스 접근 전용이다
 - [[0024-trait-based-type-conversion]] — 형변환은 trait 기반 구조적 계약, From만 우선, TryFrom 보류
 - [[0025-context-schema-own-format]] — context 스키마는 Redstone 자체 형식, JSON 직렬화 가능, 커스텀 타입 확장에 열림
+- [[0026-schema-type-registry-loose-coupling]] — 스키마와 타입 레지스트리는 약한 결합, 타입 정의는 나중에 등록 가능
