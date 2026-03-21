@@ -14,6 +14,7 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 
 - [[type-system]] — primitive literal 8종 + container expression 2종
 - [[context]] — 표현식이 평가되는 단일 객체 데이터 환경
+- [[schema]] — context 데이터의 형태를 기술하는 구조적 선언. 타입을 참조하되 정의하지 않는다
 
 ### 표현식
 
@@ -41,6 +42,9 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
               │    └──────── 주입 ─────────┘
               │
               └──────── 검증 ──▶ operator
+
+schema: context ──기술──▶ schema ──주입──▶ validator
+        schema ──참조(약한 결합)──▶ type-system
 ```
 
 ## Decisions
@@ -69,3 +73,4 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 - [[0021-container-structural-equality]] — container는 구조적 동등 비교(deep equal)만 지원한다
 - [[0023-bracket-operator-array-index-only]] — [] 연산자는 배열 인덱스 접근 전용이다
 - [[0024-trait-based-type-conversion]] — 형변환은 trait 기반 구조적 계약, From만 우선, TryFrom 보류
+- [[0025-context-schema-own-format]] — context 스키마는 Redstone 자체 형식, JSON 직렬화 가능, 커스텀 타입 확장에 열림

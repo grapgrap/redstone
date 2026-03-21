@@ -32,5 +32,6 @@ identifier 노드와 속성 접근 연산자가 참조할 데이터를 제공한
 
 ## 관련 컨셉
 
+- [[schema]] - context 데이터의 형태를 기술한다. validator가 정적 검증에 사용한다
 - [[evaluator]] - 컨텍스트를 사용하여 identifier를 해석한다
 - [[function]] - 함수가 lambda 인자를 통해 스코프를 도입할 때 컨텍스트 체인에 바인딩을 추가한다

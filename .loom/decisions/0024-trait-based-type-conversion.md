@@ -21,7 +21,7 @@
 - trait으로 타입-연산자 관계를 정의한다 ([[0006-trait-for-type-operator-relation]])
 - trait을 상대 타입으로 매개변수화한다 ([[0018-parameterized-trait-for-type-pairs]])
 - 암묵적 형변환은 도입하지 않는다 ([[0019-explicit-coercion-only]])
-- context가 스키마(형태 정보)를 가진다 (별도 논의 필요) — validator가 소스 타입을 추론하여 변환 유효성을 정적 검증할 수 있다
+- context가 스키마(형태 정보)를 가진다 ([[0025-context-schema-own-format]]) — validator가 소스 타입을 추론하여 변환 유효성을 정적 검증할 수 있다
 
 ## 대안
 
@@ -45,4 +45,4 @@
 - [[trait]] - 형변환 trait이 기존 연산자 trait과 동일한 체계에 편입된다
 - [[type-system]] - 타입 간 변환 관계가 구조적으로 선언된다. 정보 손실 변환을 허용한다
 - [[function]] - 형변환은 단순 함수가 아닌 trait 계약이다
-- [[validator]] - context 스키마와 함께 변환 유효성을 정적 검증한다 (context 스키마 논의 후 반영)
+- [[validator]] - context 스키마와 함께 변환 유효성을 정적 검증한다
