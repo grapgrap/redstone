@@ -12,9 +12,9 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 
 ### 데이터
 
-- [[type-system]] — primitive literal 8종 + container expression 2종
+- [[type-system]] — 값의 종류를 정의한다. 각 type은 존재와 구조(필드)를 선언한다. 스칼라, 구조체, 컨테이너로 분류
 - [[context]] — 표현식이 평가되는 단일 객체 데이터 환경
-- [[schema]] — context 데이터의 형태를 기술하는 구조적 선언. 타입을 참조하되 정의하지 않는다
+- [[schema]] — 데이터의 형태를 type을 사용하여 기술하는 구조적 선언. type을 참조하되 정의하지 않는다. context schema는 schema의 구체적 적용
 
 ### 표현식
 
@@ -37,18 +37,19 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
               │    │         │   │        │
               │    │      trait ◀─┘     registry ◀── 공유 의존성
               │    │         │            │
-              │    │     type-system       │
+              │    │     type-system ◀──── validator (필드 접근 검증)
               │    │                       │
               │    └──────── 주입 ─────────┘
               │
               └──────── 검증 ──▶ operator
 
 access/index: ast의 별도 노드 타입. operator(trait 기반)와 분리
-              access — object(표현식) + property(문자열)
+              access — object(표현식) + property(문자열). uniform access: context 탐색과 type 필드 접근을 동일하게 처리
               index  — object(표현식) + index(표현식)
 
-schema: context ──기술──▶ schema ──주입──▶ validator
-        schema ──참조(약한 결합)──▶ type-system
+schema: context ──기술──▶ context schema ──주입──▶ validator
+        schema는 type을 구성체로 사용한다 (schema → type 단방향 참조)
+        type은 schema 없이도 존재한다
         trait: 반환 타입을 포함한다
         validator ──타입 추론──▶ trait (반환 타입 조회)
 ```
@@ -85,3 +86,5 @@ schema: context ──기술──▶ schema ──주입──▶ validator
 - [[0028-validator-schema-based-type-checking]] — validator는 schema 기반 타입 검증을 수행한다. optional=T|null, 미정의 타입 연산=에러
 - [[0029-access-index-separate-node-types]] — 속성 접근(access)과 인덱스 접근(index)은 operator가 아닌 별도 노드 타입이다
 - [[0030-literal-value-no-nested-value-key]] — 리터럴 value 내부 필드에 "value"를 사용하지 않는다 (date→date, time→time)
+- [[0031-type-defines-structure-schema-references-type]] — type은 구조를 정의하고 schema는 type을 참조한다. type과 schema의 경계 확립
+- [[0032-uniform-access-on-type-fields]] — access 노드는 type 내부 필드에 동작한다 (uniform access)

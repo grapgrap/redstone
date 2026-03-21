@@ -33,7 +33,7 @@ AST의 정합성을 실행 전에 검증하는 정적 분석기. schema 유무�
 **타입 검증** (schema 주입 시):
 - 타입 추론: 리프(schema, 리터럴) → access/index(구조 탐색) → 연산자(trait 반환 타입) → 함수(반환 타입 메타데이터) 순으로 각 노드의 타입을 추론한다
 - identifier 해석 검증: schema에 없는 이름이면 에러
-- access 타입 검증: property가 schema에 존재하는지, object의 타입이 속성 접근을 지원하는지
+- access 타입 검증: object의 타입에 따라 context schema 또는 type 정의에서 property의 존재와 타입을 조회한다
 - 연산자 타입 호환성: trait이 해당 타입 쌍을 지원하지 않으면 에러
 - 함수 인자 타입: 함수 선언과 실제 인자 타입의 불일치 검증
 - optional 필드: `T | null`로 취급한다. null에 대한 trait이 없으면 직접 연산은 에러. 함수(coalesce 등)로 명시적 처리 필요
@@ -50,8 +50,9 @@ AST의 정합성을 실행 전에 검증하는 정적 분석기. schema 유무�
 ## 관련 컨셉
 
 - [[ast]] - validator의 입력
-- [[schema]] - context 스키마를 입력으로 받아 정적 검증 범위를 확장한다
+- [[schema]] - context schema를 입력으로 받아 정적 검증 범위를 확장한다
 - [[trait]] - trait의 반환 타입 정보를 사용하여 표현식의 타입을 추론한다
+- [[type-system]] - type의 구조 정보를 사용하여 구조체 타입의 필드 접근을 검증한다
 - [[evaluator]] - validator를 통과한 AST를 평가한다
 - [[function]] - 함수 레지스트리를 주입받아 함수 존재 여부, 인자 수, 반환 타입을 검증한다
 - [[operator]] - 연산자의 구조적 유효성을 검증한다

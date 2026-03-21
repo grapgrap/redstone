@@ -17,7 +17,7 @@ JSON-직렬화 가능한 표현식 트리. Redstone의 중심 계약이며, 모�
 
 - 노드(Node): 표현식의 최소 단위. 모든 노드는 `type`을 가진다
 - identifier 노드: 컨텍스트/스코프에서 이름을 해석하는 노드. access 노드와 조합하여 reference를 구성한다
-- access 노드: 객체의 정적 속성에 접근한다. `object`(표현식)와 `property`(문자열)로 구성
+- access 노드: 대상의 속성을 읽는다. `object`(표현식)와 `property`(문자열)로 구성. context 객체의 속성 탐색과 type 내부 필드 접근을 동일하게 처리한다 (uniform access)
 - index 노드: 배열의 인덱스에 접근한다. `object`(표현식)와 `index`(표현식)로 구성
 
 ### 핵심 동작
