@@ -27,8 +27,8 @@ AST 노드가 표현할 수 있는 값의 종류를 정의한다.
 | `boolean`  | `true`, `false`                        |                               |
 | `null`     | 없음                                   |                               |
 | `datetime` | `"2024-01-15T09:30:00Z"`                              | instant, UTC, ISO 8601 |
-| `date`     | `{ "value": "2024-01-15", "timezone": "Asia/Seoul" }` | 날짜 + IANA 타임존     |
-| `time`     | `{ "value": "09:30:00", "timezone": "Asia/Seoul" }`   | 시간 + IANA 타임존     |
+| `date`     | `{ "date": "2024-01-15", "timezone": "Asia/Seoul" }`  | 날짜 + IANA 타임존     |
+| `time`     | `{ "time": "09:30:00", "timezone": "Asia/Seoul" }`    | 시간 + IANA 타임존     |
 | `currency` | `{ "amount": 1000, "code": "KRW" }`                   | 금액 + 통화코드        |
 
 **Container Expression** — 내부에 표현식 노드를 포함

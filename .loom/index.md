@@ -84,3 +84,4 @@ schema: context ──기술──▶ schema ──주입──▶ validator
 - [[0027-trait-declares-return-type]] — trait 계약에 반환 타입을 포함한다. 풀 타입 추론의 근거
 - [[0028-validator-schema-based-type-checking]] — validator는 schema 기반 타입 검증을 수행한다. optional=T|null, 미정의 타입 연산=에러
 - [[0029-access-index-separate-node-types]] — 속성 접근(access)과 인덱스 접근(index)은 operator가 아닌 별도 노드 타입이다
+- [[0030-literal-value-no-nested-value-key]] — 리터럴 value 내부 필드에 "value"를 사용하지 않는다 (date→date, time→time)
