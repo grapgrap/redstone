@@ -7,7 +7,7 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 ### 핵심
 
 - [[ast]] — JSON-직렬화 가능한 표현식 트리. 프로젝트의 중심 계약
-- [[validator]] — AST의 구조적 정합성을 검증하는 정적 분석기
+- [[validator]] — AST의 정합성을 검증하는 정적 분석기. schema 유무에 따라 구조 검증과 타입 검증을 수행
 - [[evaluator]] — AST를 컨텍스트에 대해 평가하는 실행기. Result 모델로 에러 반환
 
 ### 데이터
@@ -46,6 +46,7 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
 schema: context ──기술──▶ schema ──주입──▶ validator
         schema ──참조(약한 결합)──▶ type-system
         trait: 반환 타입을 포함한다
+        validator ──타입 추론──▶ trait (반환 타입 조회)
 ```
 
 ## Decisions
@@ -77,3 +78,4 @@ schema: context ──기술──▶ schema ──주입──▶ validator
 - [[0025-context-schema-own-format]] — context 스키마는 Redstone 자체 형식, JSON 직렬화 가능, 커스텀 타입 확장에 열림
 - [[0026-schema-type-registry-loose-coupling]] — 스키마와 타입 레지스트리는 약한 결합, 타입 정의는 나중에 등록 가능
 - [[0027-trait-declares-return-type]] — trait 계약에 반환 타입을 포함한다. 풀 타입 추론의 근거
+- [[0028-validator-schema-based-type-checking]] — validator는 schema 기반 타입 검증을 수행한다. optional=T|null, 미정의 타입 연산=에러
