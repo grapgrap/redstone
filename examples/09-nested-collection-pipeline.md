@@ -147,7 +147,7 @@ schema: `orders`는 array of object. 각 order에 `status`(string), `items`(arra
 
 1. **lambda 파라미터 이름의 재사용**: 바깥 map의 lambda와 filter의 lambda 모두 `"order"`를 params로 사용한다. 이것이 같은 스코프 수준인지, 다른 스코프인지 — lambda가 function의 서로 다른 arguments에 속하므로 동시에 활성화되지 않아 충돌은 없다. 하지만 만약 바깥 lambda 안에서 또 다른 lambda가 같은 이름을 쓰면 shadowing이 발생한다. **shadowing의 동작이 명시적으로 결정되지 않았다**
 
-2. **타입 추론의 난이도**: validator가 이 표현식의 타입을 추론하려면 — filter의 반환 타입(array<T>), map의 반환 타입(array<U>), sum의 반환 타입(number)을 연쇄적으로 추론해야 한다. 제네릭 함수의 타입 변수 해소가 필요하며, 이것은 함수 메타데이터의 설계에 달려 있다
+2. **타입 추론의 난이도**: validator가 이 표현식의 타입을 추론하려면 — filter의 반환 타입(array<T>), map의 반환 타입(array<U>), sum의 반환 타입(number)을 연쇄적으로 추론해야 한다. 함수 시그니처(0034)의 타입 파라미터 기반 제네릭과 단방향 해소 전략으로 이 추론 체인이 가능하다. 구현의 복잡도는 높지만 설계적으로는 해소되었다
 
 3. **에러 위치 보고**: 만약 `item.price`가 string이어서 `*` 연산이 실패하면, diagnostic의 위치 정보가 3단 중첩 안쪽의 lambda body 안을 가리켜야 한다. **AST 노드의 위치 정보(source location) 표현이 결정되지 않았다** — diagnostic이 "어디서" 문제가 발생했는지 어떻게 표현하는가?
 

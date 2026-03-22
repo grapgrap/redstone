@@ -51,5 +51,7 @@ schema: context ──기술──▶ context schema ──주입──▶ valid
         schema는 type을 구성체로 사용한다 (schema → type 단방향 참조)
         type은 schema 없이도 존재한다
         trait: 반환 타입을 포함한다
-        validator ──타입 추론──▶ trait (반환 타입 조회)
+        validator ──타입 추론──▶ trait (연산자 반환 타입 조회)
+                               ▶ function 시그니처 (함수 반환 타입 + 타입 변수 해소)
+        function 시그니처: typeParameters + parameters + returns. 타입 표현식 3종(타입 참조, 매개변수화, 람다)
 ```

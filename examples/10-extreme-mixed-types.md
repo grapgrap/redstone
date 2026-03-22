@@ -186,17 +186,13 @@ schema: `orders`는 array of object. 각 order에 `date`(date), `total`(currency
 
 **이 예시가 폭로하는 결정적 문제들:**
 
-### 1. currency 값의 내부 속성 접근 (`.code`, `.amount`)
+### 1. ~~currency 값의 내부 속성 접근~~ (해소됨)
 
-`order.total`은 currency 타입이다. currency의 value는 `{ "amount": 1000, "code": "KRW" }` 구조체이다. `order.total.code`로 내부의 `code`에 접근하고 있는데 — 이것은 **access 노드가 currency의 내부 구조를 투과**한다는 뜻이다.
+access 노드는 type 내부 필드에도 동작한다 (0032, uniform access). `order.total.code`는 access 노드 체인으로 자연스럽게 표현되며, 어떤 필드가 유효한지는 type 정의가 결정한다. date의 `.timezone`, time의 `.time`도 동일하게 접근 가능하다.
 
-currency가 primitive literal(자기 자신으로 평가)이라면, `.code`는 "currency 값에 대한 속성 접근"이다. 하지만 access 노드는 "컨텍스트 데이터의 속성 접근"으로 정의되어 있다. **currency 내부 속성 접근이 access 노드의 의미론에 포함되는가?** 포함된다면 date의 `.timezone`, time의 `.value`도 접근 가능한가? 이것은 타입 시스템과 access 노드의 경계 문제이다.
+### 2. ~~and의 좌결합 이진 트리~~ (해소됨)
 
-대안: 내부 속성 접근 전용 함수 (`currencyCode(order.total)`, `currencyAmount(order.total)`)를 제공하여 access 노드의 책임을 컨텍스트 데이터 접근으로 한정한다.
-
-### 2. and의 좌결합 이진 트리
-
-`A and B and C and D`가 `((A and B) and C) and D`로 좌결합 이진 트리가 된다. 이것은 단축 평가에서 의미적으로 동일하지만, AST 구조가 깊어진다. **n항 and/or**(variadic)를 허용하면 `{ "operator": "and", "operands": [A, B, C, D] }`로 평탄화할 수 있지만, 이항 연산자라는 일관성과 트레이드오프이다.
+모든 연산자는 이항(`left`/`right`) 구조를 유지한다 (0033). AST의 깊은 중첩은 주변 시스템(파서, 빌더)이 흡수한다. 구조적 일관성과 정규화 불필요라는 이점이 AST 크기 증가보다 크다.
 
 ### 3. 같은 경로의 반복 접근
 
