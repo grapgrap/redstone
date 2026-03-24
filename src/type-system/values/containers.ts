@@ -1,4 +1,4 @@
-import type { ScalarValue } from "./scalars.js";
+import type { ScalarValue } from "./scalars";
 
 // ─── 컨테이너: 내부에 값을 포함 ─────────────────
 

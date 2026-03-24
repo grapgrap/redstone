@@ -8,6 +8,6 @@ export type {
   TimeValue,
   CurrencyValue,
   ScalarValue,
-} from "./scalars.js";
+} from "./scalars";
 
-export type { ArrayValue, ObjectValue, ContainerValue, Value, ValueType } from "./containers.js";
+export type { ArrayValue, ObjectValue, ContainerValue, Value, ValueType } from "./containers";
