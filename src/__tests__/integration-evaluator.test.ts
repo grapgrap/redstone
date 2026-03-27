@@ -22,14 +22,14 @@ beforeAll(() => {
 
 const run = (expression: Expression, context: Record<string, unknown> = {}): Value => {
   const ctx = createContext(context);
-  const result = evaluate(expression, ctx, operators, functions);
+  const result = evaluate(expression, ctx, types, operators, functions);
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
 };
 
 const runFailure = (expression: Expression, context: Record<string, unknown> = {}): string => {
   const ctx = createContext(context);
-  const result = evaluate(expression, ctx, operators, functions);
+  const result = evaluate(expression, ctx, types, operators, functions);
   if (result.ok) throw new Error("Expected failure but got success");
   return result.error.message;
 };

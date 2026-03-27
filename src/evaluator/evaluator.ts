@@ -1,6 +1,6 @@
-import type { Expression, Operator } from "../ast";
+import type { Expression, Operator, LambdaNode } from "../ast";
 import type { Value } from "../type-system/values";
-import type { OperatorRegistry, FunctionRegistry } from "../registry";
+import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
 import type { Result } from "../result";
 import { success, failure } from "../result";
 import type { Context } from "./context";
@@ -21,19 +21,21 @@ const isBooleanOrNull = (value: Value): boolean =>
 
 // ─── 구조체 필드 접근 ──────────────────────────
 
-const accessStructField = (value: Value, property: string): Value | undefined => {
-  if (value.type === "currency") {
-    if (property === "amount") return { type: "number", value: value.value.amount };
-    if (property === "code") return { type: "string", value: value.value.code };
+const accessStructField = (
+  value: Value,
+  property: string,
+  types: TypeRegistry,
+): Value | undefined => {
+  const typeDef = types.lookup(value.type);
+  if (!typeDef?.fields?.[property]) return undefined;
+
+  if ("value" in value && typeof value.value === "object" && value.value !== null) {
+    const raw = (value.value as Record<string, unknown>)[property];
+    if (typeof raw === "string") return { type: "string", value: raw };
+    if (typeof raw === "number") return { type: "number", value: raw };
+    if (typeof raw === "boolean") return { type: "boolean", value: raw };
   }
-  if (value.type === "date") {
-    if (property === "date") return { type: "string", value: value.value.date };
-    if (property === "timezone") return { type: "string", value: value.value.timezone };
-  }
-  if (value.type === "time") {
-    if (property === "time") return { type: "string", value: value.value.time };
-    if (property === "timezone") return { type: "string", value: value.value.timezone };
-  }
+
   return undefined;
 };
 
@@ -42,6 +44,7 @@ const accessStructField = (value: Value, property: string): Value | undefined =>
 export const evaluate = (
   expression: Expression,
   context: Context,
+  types: TypeRegistry,
   operators: OperatorRegistry,
   functions: FunctionRegistry,
 ): Result<Value> => {
@@ -67,7 +70,7 @@ export const evaluate = (
 
   // access
   if (expression.type === "access") {
-    const objectResult = evaluate(expression.object, context, operators, functions);
+    const objectResult = evaluate(expression.object, context, types, operators, functions);
     if (!objectResult.ok) return objectResult;
 
     const object = objectResult.value;
@@ -82,7 +85,7 @@ export const evaluate = (
     }
 
     // 구조체 필드 접근
-    const fieldValue = accessStructField(object, expression.property);
+    const fieldValue = accessStructField(object, expression.property, types);
     if (fieldValue) return success(fieldValue);
 
     return success({ type: "null" });
@@ -90,7 +93,7 @@ export const evaluate = (
 
   // index
   if (expression.type === "index") {
-    const objectResult = evaluate(expression.object, context, operators, functions);
+    const objectResult = evaluate(expression.object, context, types, operators, functions);
     if (!objectResult.ok) return objectResult;
 
     const object = objectResult.value;
@@ -104,7 +107,7 @@ export const evaluate = (
       });
     }
 
-    const indexResult = evaluate(expression.index, context, operators, functions);
+    const indexResult = evaluate(expression.index, context, types, operators, functions);
     if (!indexResult.ok) return indexResult;
 
     const index = indexResult.value;
@@ -122,7 +125,7 @@ export const evaluate = (
 
     // 단항 연산자
     if (UNARY_OPERATORS.has(operator)) {
-      const operandResult = evaluate(operands[0]!, context, operators, functions);
+      const operandResult = evaluate(operands[0]!, context, types, operators, functions);
       if (!operandResult.ok) return operandResult;
 
       const operand = operandResult.value;
@@ -148,7 +151,7 @@ export const evaluate = (
 
     // 논리 연산자 단축 평가
     if (SHORT_CIRCUIT_OPERATORS.has(operator)) {
-      const leftResult = evaluate(operands[0]!, context, operators, functions);
+      const leftResult = evaluate(operands[0]!, context, types, operators, functions);
       if (!leftResult.ok) return leftResult;
 
       const left = leftResult.value;
@@ -164,7 +167,7 @@ export const evaluate = (
       if (operator === "and" && !isTruthy(left)) return success({ type: "boolean", value: false });
       if (operator === "or" && isTruthy(left)) return success({ type: "boolean", value: true });
 
-      const rightResult = evaluate(operands[1]!, context, operators, functions);
+      const rightResult = evaluate(operands[1]!, context, types, operators, functions);
       if (!rightResult.ok) return rightResult;
 
       const right = rightResult.value;
@@ -189,10 +192,10 @@ export const evaluate = (
     }
 
     // 일반 이항 연산자
-    const leftResult = evaluate(operands[0]!, context, operators, functions);
+    const leftResult = evaluate(operands[0]!, context, types, operators, functions);
     if (!leftResult.ok) return leftResult;
 
-    const rightResult = evaluate(operands[1]!, context, operators, functions);
+    const rightResult = evaluate(operands[1]!, context, types, operators, functions);
     if (!rightResult.ok) return rightResult;
 
     const left = leftResult.value;
@@ -222,23 +225,20 @@ export const evaluate = (
     }
 
     // 인자 평가: lambda는 그대로, 나머지는 평가
-    const evaluatedParams: (Value | import("../ast").LambdaNode)[] = [];
+    const evaluatedParams: (Value | LambdaNode)[] = [];
     for (const param of expression.params) {
       if (param.type === "lambda") {
         evaluatedParams.push(param);
       } else {
-        const result = evaluate(param, context, operators, functions);
+        const result = evaluate(param, context, types, operators, functions);
         if (!result.ok) return result;
         evaluatedParams.push(result.value);
       }
     }
 
-    const evaluateLambda = (
-      lambda: import("../ast").LambdaNode,
-      bindings: Record<string, Value>,
-    ): Result<Value> => {
+    const evaluateLambda = (lambda: LambdaNode, bindings: Record<string, Value>): Result<Value> => {
       const childContext = context.withScope(bindings);
-      return evaluate(lambda.body, childContext, operators, functions);
+      return evaluate(lambda.body, childContext, types, operators, functions);
     };
 
     return definition.execute(evaluatedParams, evaluateLambda);
