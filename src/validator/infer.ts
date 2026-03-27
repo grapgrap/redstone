@@ -7,7 +7,20 @@ import type { Diagnostic } from "./diagnostic";
 // ─── SchemaField → TypeExpression 변환 ─────────
 
 const schemaFieldToType = (field: SchemaField): TypeExpression => {
-  const base: TypeExpression = { type: field.type };
+  let base: TypeExpression;
+
+  if (field.type === "array" && "items" in field) {
+    base = { type: "array", typeParameters: [schemaFieldToType(field.items)] };
+  } else if (field.type === "object" && "properties" in field) {
+    const properties: Record<string, TypeExpression> = {};
+    for (const [key, value] of Object.entries(field.properties)) {
+      properties[key] = schemaFieldToType(value);
+    }
+    base = { type: "object", properties };
+  } else {
+    base = { type: field.type };
+  }
+
   if (field.optional) {
     return { type: "optional", typeParameters: [base] };
   }
@@ -74,6 +87,13 @@ const substituteBindings = (
   if (type.returns) {
     result.returns = substituteBindings(type.returns, bindings);
   }
+  if (type.properties) {
+    const properties: Record<string, TypeExpression> = {};
+    for (const [key, value] of Object.entries(type.properties)) {
+      properties[key] = substituteBindings(value, bindings);
+    }
+    result.properties = properties;
+  }
 
   return result;
 };
@@ -134,8 +154,23 @@ export const infer = (
     );
     const baseType = isOptional(objectType) ? unwrapOptional(objectType) : objectType;
 
-    // object 타입의 properties에서 조회
+    // object 타입의 properties에서 조회 (TypeExpression.properties 또는 SchemaField.properties)
     if (baseType.type === "object") {
+      // 먼저 TypeExpression의 properties 확인 (lambda scope에서 해소된 타입)
+      if (baseType.properties) {
+        const propertyType = baseType.properties[expression.property];
+        if (!propertyType) {
+          diagnostics.push({
+            category: "reference",
+            message: `"${expression.property}" 속성이 존재하지 않습니다`,
+            node: expression,
+          });
+          return { type: "unknown" };
+        }
+        return isOptional(objectType) ? wrapOptional(propertyType) : propertyType;
+      }
+
+      // SchemaField에서 조회
       const objectField = findSchemaField(expression.object, schema);
       if (objectField && "properties" in objectField) {
         const propertyField = objectField.properties[expression.property];

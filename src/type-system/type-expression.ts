@@ -3,6 +3,7 @@ export interface TypeExpression {
   typeParameters?: TypeExpression[];
   parameters?: TypeExpression[];
   returns?: TypeExpression;
+  properties?: Record<string, TypeExpression>;
 }
 
 // ─── 헬퍼 ──────────────────────────────────────
