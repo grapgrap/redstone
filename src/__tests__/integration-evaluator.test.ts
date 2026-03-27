@@ -535,3 +535,261 @@ describe("복합 비즈니스 규칙", () => {
     expect(run(expr, businessContext)).toEqual({ type: "boolean", value: false });
   });
 });
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("복합 비교 + 논리 연산", () => {
+  const ctx = {
+    age: 25,
+    score: 85,
+    isVip: true,
+    hasCoupon: false,
+    balance: 50000,
+    minBalance: 10000,
+    items: [
+      { price: 100, quantity: 3, taxable: true },
+      { price: 200, quantity: 1, taxable: false },
+      { price: 50, quantity: 5, taxable: true },
+    ],
+  };
+
+  it("(age >= 18 and age < 65) and (score > 80 or isVip)", () => {
+    // (age >= 18 and age < 65) and (score > 80 or isVip)
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        {
+          type: "operator",
+          operator: "and",
+          operands: [
+            {
+              type: "operator",
+              operator: ">=",
+              operands: [
+                { type: "identifier", name: "age" },
+                { type: "number", value: 18 },
+              ],
+            },
+            {
+              type: "operator",
+              operator: "<",
+              operands: [
+                { type: "identifier", name: "age" },
+                { type: "number", value: 65 },
+              ],
+            },
+          ],
+        },
+        {
+          type: "operator",
+          operator: "or",
+          operands: [
+            {
+              type: "operator",
+              operator: ">",
+              operands: [
+                { type: "identifier", name: "score" },
+                { type: "number", value: 80 },
+              ],
+            },
+            { type: "identifier", name: "isVip" },
+          ],
+        },
+      ],
+    };
+    expect(run(expr, ctx)).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { ...ctx, age: 10 })).toEqual({ type: "boolean", value: false });
+    expect(run(expr, { ...ctx, score: 50, isVip: false })).toEqual({
+      type: "boolean",
+      value: false,
+    });
+  });
+
+  it("not(hasCoupon) and balance > minBalance", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        {
+          type: "operator",
+          operator: "not",
+          operands: [{ type: "identifier", name: "hasCoupon" }],
+        },
+        {
+          type: "operator",
+          operator: ">",
+          operands: [
+            { type: "identifier", name: "balance" },
+            { type: "identifier", name: "minBalance" },
+          ],
+        },
+      ],
+    };
+    expect(run(expr, ctx)).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { ...ctx, hasCoupon: true })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("(a == b) != (c == d) — 이중 비교의 논리 부정", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "!=",
+      operands: [
+        {
+          type: "operator",
+          operator: "==",
+          operands: [
+            { type: "number", value: 1 },
+            { type: "number", value: 1 },
+          ],
+        },
+        {
+          type: "operator",
+          operator: "==",
+          operands: [
+            { type: "number", value: 2 },
+            { type: "number", value: 3 },
+          ],
+        },
+      ],
+    };
+    // (1 == 1) = true, (2 == 3) = false, true != false = true
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("단축 평가 체인: false and (true and (에러))", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        { type: "boolean", value: false },
+        {
+          type: "operator",
+          operator: "and",
+          operands: [
+            { type: "boolean", value: true },
+            {
+              type: "operator",
+              operator: "/",
+              operands: [
+                { type: "number", value: 1 },
+                { type: "number", value: 0 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    // 외부 and의 좌항이 false → 전체 단축, 내부의 0 나누기 실행되지 않음
+    expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("any(items, i => i.price * i.quantity > 200) and not(every(items, i => i.taxable))", () => {
+    // 200 초과 항목이 있고, 모든 항목이 taxable은 아닌 경우
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        {
+          type: "function",
+          name: "any",
+          params: [
+            { type: "identifier", name: "items" },
+            {
+              type: "lambda",
+              params: ["i"],
+              body: {
+                type: "operator",
+                operator: ">",
+                operands: [
+                  {
+                    type: "operator",
+                    operator: "*",
+                    operands: [
+                      {
+                        type: "access",
+                        object: { type: "identifier", name: "i" },
+                        property: "price",
+                      },
+                      {
+                        type: "access",
+                        object: { type: "identifier", name: "i" },
+                        property: "quantity",
+                      },
+                    ],
+                  },
+                  { type: "number", value: 200 },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          type: "operator",
+          operator: "not",
+          operands: [
+            {
+              type: "function",
+              name: "every",
+              params: [
+                { type: "identifier", name: "items" },
+                {
+                  type: "lambda",
+                  params: ["i"],
+                  body: {
+                    type: "access",
+                    object: { type: "identifier", name: "i" },
+                    property: "taxable",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    // items: 100*3=300>200 ✓, not(every taxable) = not(false) = true → true and true = true
+    expect(run(expr, ctx)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("3단 논리 중첩: (A or B) and (C or D) and (E or F)", () => {
+    // ((A or B) and (C or D)) and (E or F)
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        {
+          type: "operator",
+          operator: "and",
+          operands: [
+            {
+              type: "operator",
+              operator: "or",
+              operands: [
+                { type: "boolean", value: true },
+                { type: "boolean", value: false },
+              ],
+            },
+            {
+              type: "operator",
+              operator: "or",
+              operands: [
+                { type: "boolean", value: false },
+                { type: "boolean", value: true },
+              ],
+            },
+          ],
+        },
+        {
+          type: "operator",
+          operator: "or",
+          operands: [
+            { type: "boolean", value: false },
+            { type: "boolean", value: true },
+          ],
+        },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+});

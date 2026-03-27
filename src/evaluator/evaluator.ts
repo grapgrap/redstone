@@ -1,23 +1,22 @@
-import type { Expression, Operator, LambdaNode } from "../ast";
+import type { Expression, LambdaNode } from "../ast";
+import {
+  isScalarLiteral,
+  isTruthy,
+  isBooleanOrNull,
+  UNARY_OPERATORS,
+  NULL_VALUE,
+  TRUE_VALUE,
+  FALSE_VALUE,
+} from "../ast";
 import type { Value } from "../type-system/values";
 import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
 import type { Result } from "../result";
 import { success, failure } from "../result";
 import type { Context } from "./context";
 
-// ─── 논리 연산자 단축 평가 ─────────────────────
+const SHORT_CIRCUIT_OPERATORS: ReadonlySet<string> = new Set(["and", "or"]);
 
-const SHORT_CIRCUIT_OPERATORS: Set<string> = new Set(["and", "or"]);
-const UNARY_OPERATORS: Set<string> = new Set(["not"]);
-
-const isTruthy = (value: Value): boolean => {
-  if (value.type === "boolean") return value.value;
-  if (value.type === "null") return false;
-  return false;
-};
-
-const isBooleanOrNull = (value: Value): boolean =>
-  value.type === "boolean" || value.type === "null";
+const SUCCESS_NULL = success(NULL_VALUE);
 
 // ─── 구조체 필드 접근 ──────────────────────────
 
@@ -48,56 +47,37 @@ export const evaluate = (
   operators: OperatorRegistry,
   functions: FunctionRegistry,
 ): Result<Value> => {
-  // 리터럴
-  if (
-    expression.type === "string" ||
-    expression.type === "number" ||
-    expression.type === "boolean" ||
-    expression.type === "null" ||
-    expression.type === "datetime" ||
-    expression.type === "date" ||
-    expression.type === "time" ||
-    expression.type === "currency"
-  ) {
+  if (isScalarLiteral(expression)) {
     return success(expression);
   }
 
-  // identifier
   if (expression.type === "identifier") {
-    const value = context.resolve(expression.name);
-    return success(value ?? { type: "null" });
+    return success(context.resolve(expression.name) ?? NULL_VALUE);
   }
 
-  // access
   if (expression.type === "access") {
     const objectResult = evaluate(expression.object, context, types, operators, functions);
     if (!objectResult.ok) return objectResult;
 
     const object = objectResult.value;
+    if (object.type === "null") return SUCCESS_NULL;
 
-    // null 전파
-    if (object.type === "null") return success({ type: "null" });
-
-    // object 속성 접근
     if (object.type === "object") {
-      const value = object.properties[expression.property];
-      return success(value ?? { type: "null" });
+      return success(object.properties[expression.property] ?? NULL_VALUE);
     }
 
-    // 구조체 필드 접근
     const fieldValue = accessStructField(object, expression.property, types);
     if (fieldValue) return success(fieldValue);
 
-    return success({ type: "null" });
+    return SUCCESS_NULL;
   }
 
-  // index
   if (expression.type === "index") {
     const objectResult = evaluate(expression.object, context, types, operators, functions);
     if (!objectResult.ok) return objectResult;
 
     const object = objectResult.value;
-    if (object.type === "null") return success({ type: "null" });
+    if (object.type === "null") return SUCCESS_NULL;
 
     if (object.type !== "array") {
       return failure({
@@ -115,91 +95,91 @@ export const evaluate = (
       return failure({ category: "type", message: "인덱스는 숫자여야 합니다", node: expression });
     }
 
-    const item = object.items[index.value];
-    return success(item ?? { type: "null" });
+    return success(object.items[index.value] ?? NULL_VALUE);
   }
 
-  // operator
   if (expression.type === "operator") {
-    const { operator, operands } = expression;
+    return evaluateOperator(expression, context, types, operators, functions);
+  }
 
-    // 단항 연산자
-    if (UNARY_OPERATORS.has(operator)) {
-      const operandResult = evaluate(operands[0]!, context, types, operators, functions);
-      if (!operandResult.ok) return operandResult;
+  if (expression.type === "function") {
+    return evaluateFunction(expression, context, types, operators, functions);
+  }
 
-      const operand = operandResult.value;
-      if (!isBooleanOrNull(operand)) {
-        return failure({
-          category: "type",
-          message: `"${operator}" 연산자는 boolean 또는 null만 허용합니다`,
-          node: expression,
-        });
-      }
+  if (expression.type === "lambda") {
+    return failure({
+      category: "structure",
+      message: "lambda는 함수 인자로만 사용할 수 있습니다",
+      node: expression,
+    });
+  }
 
-      const definition = operators.lookup(operator, [operand.type]);
-      if (!definition) {
-        return failure({
-          category: "type",
-          message: `"${operator}" 연산자는 ${operand.type} 타입을 지원하지 않습니다`,
-          node: expression,
-        });
-      }
+  return failure({ category: "structure", message: "알 수 없는 노드 타입", node: expression });
+};
 
-      return definition.execute(operator, [operand]);
+// ─── 연산자 평가 ───────────────────────────────
+
+const evaluateOperator = (
+  expression: Expression & { type: "operator" },
+  context: Context,
+  types: TypeRegistry,
+  operators: OperatorRegistry,
+  functions: FunctionRegistry,
+): Result<Value> => {
+  const { operator, operands } = expression;
+
+  if (UNARY_OPERATORS.has(operator)) {
+    const operandResult = evaluate(operands[0]!, context, types, operators, functions);
+    if (!operandResult.ok) return operandResult;
+
+    const operand = operandResult.value;
+    if (!isBooleanOrNull(operand)) {
+      return failure({
+        category: "type",
+        message: `"${operator}" 연산자는 boolean 또는 null만 허용합니다`,
+        node: expression,
+      });
     }
 
-    // 논리 연산자 단축 평가
-    if (SHORT_CIRCUIT_OPERATORS.has(operator)) {
-      const leftResult = evaluate(operands[0]!, context, types, operators, functions);
-      if (!leftResult.ok) return leftResult;
-
-      const left = leftResult.value;
-      if (!isBooleanOrNull(left)) {
-        return failure({
-          category: "type",
-          message: `"${operator}" 연산자는 boolean 또는 null만 허용합니다`,
-          node: expression,
-        });
-      }
-
-      // 단축 평가
-      if (operator === "and" && !isTruthy(left)) return success({ type: "boolean", value: false });
-      if (operator === "or" && isTruthy(left)) return success({ type: "boolean", value: true });
-
-      const rightResult = evaluate(operands[1]!, context, types, operators, functions);
-      if (!rightResult.ok) return rightResult;
-
-      const right = rightResult.value;
-      if (!isBooleanOrNull(right)) {
-        return failure({
-          category: "type",
-          message: `"${operator}" 연산자는 boolean 또는 null만 허용합니다`,
-          node: expression,
-        });
-      }
-
-      const definition = operators.lookup(operator as Operator, [left.type, right.type]);
-      if (!definition) {
-        return failure({
-          category: "type",
-          message: `"${operator}" 연산자는 [${left.type}, ${right.type}] 조합을 지원하지 않습니다`,
-          node: expression,
-        });
-      }
-
-      return definition.execute(operator as Operator, [left, right]);
+    const definition = operators.lookup(operator, [operand.type]);
+    if (!definition) {
+      return failure({
+        category: "type",
+        message: `"${operator}" 연산자는 ${operand.type} 타입을 지원하지 않습니다`,
+        node: expression,
+      });
     }
 
-    // 일반 이항 연산자
+    return definition.execute(operator, [operand]);
+  }
+
+  if (SHORT_CIRCUIT_OPERATORS.has(operator)) {
     const leftResult = evaluate(operands[0]!, context, types, operators, functions);
     if (!leftResult.ok) return leftResult;
+
+    const left = leftResult.value;
+    if (!isBooleanOrNull(left)) {
+      return failure({
+        category: "type",
+        message: `"${operator}" 연산자는 boolean 또는 null만 허용합니다`,
+        node: expression,
+      });
+    }
+
+    if (operator === "and" && !isTruthy(left)) return success(FALSE_VALUE);
+    if (operator === "or" && isTruthy(left)) return success(TRUE_VALUE);
 
     const rightResult = evaluate(operands[1]!, context, types, operators, functions);
     if (!rightResult.ok) return rightResult;
 
-    const left = leftResult.value;
     const right = rightResult.value;
+    if (!isBooleanOrNull(right)) {
+      return failure({
+        category: "type",
+        message: `"${operator}" 연산자는 boolean 또는 null만 허용합니다`,
+        node: expression,
+      });
+    }
 
     const definition = operators.lookup(operator, [left.type, right.type]);
     if (!definition) {
@@ -213,45 +193,62 @@ export const evaluate = (
     return definition.execute(operator, [left, right]);
   }
 
-  // function
-  if (expression.type === "function") {
-    const definition = functions.lookup(expression.name);
-    if (!definition) {
-      return failure({
-        category: "reference",
-        message: `"${expression.name}" 함수가 등록되지 않았습니다`,
-        node: expression,
-      });
-    }
+  const leftResult = evaluate(operands[0]!, context, types, operators, functions);
+  if (!leftResult.ok) return leftResult;
 
-    // 인자 평가: lambda는 그대로, 나머지는 평가
-    const evaluatedParams: (Value | LambdaNode)[] = [];
-    for (const param of expression.params) {
-      if (param.type === "lambda") {
-        evaluatedParams.push(param);
-      } else {
-        const result = evaluate(param, context, types, operators, functions);
-        if (!result.ok) return result;
-        evaluatedParams.push(result.value);
-      }
-    }
+  const rightResult = evaluate(operands[1]!, context, types, operators, functions);
+  if (!rightResult.ok) return rightResult;
 
-    const evaluateLambda = (lambda: LambdaNode, bindings: Record<string, Value>): Result<Value> => {
-      const childContext = context.withScope(bindings);
-      return evaluate(lambda.body, childContext, types, operators, functions);
-    };
-
-    return definition.execute(evaluatedParams, evaluateLambda);
-  }
-
-  // lambda 단독 평가 불가
-  if (expression.type === "lambda") {
+  const definition = operators.lookup(operator, [leftResult.value.type, rightResult.value.type]);
+  if (!definition) {
     return failure({
-      category: "structure",
-      message: "lambda는 함수 인자로만 사용할 수 있습니다",
+      category: "type",
+      message: `"${operator}" 연산자는 [${leftResult.value.type}, ${rightResult.value.type}] 조합을 지원하지 않습니다`,
       node: expression,
     });
   }
 
-  return failure({ category: "structure", message: `알 수 없는 노드 타입`, node: expression });
+  return definition.execute(operator, [leftResult.value, rightResult.value]);
+};
+
+// ─── 함수 평가 ─────────────────────────────────
+
+const evaluateFunction = (
+  expression: Expression & { type: "function" },
+  context: Context,
+  types: TypeRegistry,
+  operators: OperatorRegistry,
+  functions: FunctionRegistry,
+): Result<Value> => {
+  const definition = functions.lookup(expression.name);
+  if (!definition) {
+    return failure({
+      category: "reference",
+      message: `"${expression.name}" 함수가 등록되지 않았습니다`,
+      node: expression,
+    });
+  }
+
+  const evaluatedParams: (Value | LambdaNode)[] = [];
+  let hasLambda = false;
+
+  for (const param of expression.params) {
+    if (param.type === "lambda") {
+      evaluatedParams.push(param);
+      hasLambda = true;
+    } else {
+      const result = evaluate(param, context, types, operators, functions);
+      if (!result.ok) return result;
+      evaluatedParams.push(result.value);
+    }
+  }
+
+  const evaluateLambda = hasLambda
+    ? (lambda: LambdaNode, bindings: Record<string, Value>): Result<Value> => {
+        const childContext = context.withScope(bindings);
+        return evaluate(lambda.body, childContext, types, operators, functions);
+      }
+    : () => failure({ category: "structure", message: "lambda가 없습니다", node: expression });
+
+  return definition.execute(evaluatedParams, evaluateLambda);
 };

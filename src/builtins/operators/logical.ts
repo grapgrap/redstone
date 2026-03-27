@@ -1,69 +1,40 @@
 import type { OperatorDefinition } from "../../registry";
-import type { Operator } from "../../ast";
-import type { Value } from "../../type-system/values";
+import type { ValueType } from "../../type-system/values";
+import { isTruthy } from "../../ast";
 import { success } from "../../result";
 
-const isTruthy = (value: Value): boolean => {
-  if (value.type === "boolean") return value.value;
-  if (value.type === "null") return false;
-  return false;
-};
-
-const executeLogicalBinary = (operator: Operator, operands: Value[]) => {
+const executeLogicalBinary = (
+  _operator: string,
+  operands: import("../../type-system/values").Value[],
+) => {
   const left = isTruthy(operands[0]!);
   const right = isTruthy(operands[1]!);
-  const result = operator === "and" ? left && right : left || right;
+  const result = _operator === "and" ? left && right : left || right;
   return success({ type: "boolean" as const, value: result });
 };
 
-const executeNot = (_operator: Operator, operands: Value[]) => {
-  return success({ type: "boolean" as const, value: !isTruthy(operands[0]!) });
-};
+const executeNot = (_operator: string, operands: import("../../type-system/values").Value[]) =>
+  success({ type: "boolean" as const, value: !isTruthy(operands[0]!) });
 
-export const BooleanLogical: OperatorDefinition = {
+const logicalBinary = (lhs: ValueType, rhs: ValueType): OperatorDefinition => ({
   name: "logical",
   operators: ["and", "or"],
-  operands: ["boolean", "boolean"],
+  operands: [lhs, rhs],
   returnType: { type: "boolean" },
   execute: executeLogicalBinary,
-};
+});
 
-export const BooleanNot: OperatorDefinition = {
+const logicalNot = (operandType: ValueType): OperatorDefinition => ({
   name: "logical",
   operators: ["not"],
-  operands: ["boolean"],
+  operands: [operandType],
   returnType: { type: "boolean" },
   execute: executeNot,
-};
+});
 
-export const NullLogical: OperatorDefinition = {
-  name: "logical",
-  operators: ["and", "or"],
-  operands: ["null", "null"],
-  returnType: { type: "boolean" },
-  execute: executeLogicalBinary,
-};
-
-export const NullNot: OperatorDefinition = {
-  name: "logical",
-  operators: ["not"],
-  operands: ["null"],
-  returnType: { type: "boolean" },
-  execute: executeNot,
-};
-
-export const BooleanNullLogical: OperatorDefinition = {
-  name: "logical",
-  operators: ["and", "or"],
-  operands: ["boolean", "null"],
-  returnType: { type: "boolean" },
-  execute: executeLogicalBinary,
-};
-
-export const NullBooleanLogical: OperatorDefinition = {
-  name: "logical",
-  operators: ["and", "or"],
-  operands: ["null", "boolean"],
-  returnType: { type: "boolean" },
-  execute: executeLogicalBinary,
-};
+export const BooleanLogical = logicalBinary("boolean", "boolean");
+export const NullLogical = logicalBinary("null", "null");
+export const BooleanNullLogical = logicalBinary("boolean", "null");
+export const NullBooleanLogical = logicalBinary("null", "boolean");
+export const BooleanNot = logicalNot("boolean");
+export const NullNot = logicalNot("null");

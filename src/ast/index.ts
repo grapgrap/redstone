@@ -9,3 +9,13 @@ export type {
 } from "./operators";
 export type { FunctionNode, LambdaNode } from "./functions";
 export type { Expression } from "./expression";
+export {
+  isScalarLiteral,
+  isTruthy,
+  isBooleanOrNull,
+  expectedArity,
+  UNARY_OPERATORS,
+  NULL_VALUE,
+  TRUE_VALUE,
+  FALSE_VALUE,
+} from "./guards";

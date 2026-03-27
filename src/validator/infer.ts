@@ -1,4 +1,5 @@
 import type { Expression } from "../ast";
+import { isScalarLiteral } from "../ast";
 import type { TypeExpression } from "../type-system/type-expression";
 import type { ContextSchema, SchemaField } from "../schema";
 import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
@@ -109,17 +110,7 @@ export const infer = (
   diagnostics: Diagnostic[],
   scope?: Record<string, TypeExpression>,
 ): TypeExpression => {
-  // 리터럴
-  if (
-    expression.type === "string" ||
-    expression.type === "number" ||
-    expression.type === "boolean" ||
-    expression.type === "null" ||
-    expression.type === "datetime" ||
-    expression.type === "date" ||
-    expression.type === "time" ||
-    expression.type === "currency"
-  ) {
+  if (isScalarLiteral(expression)) {
     return { type: expression.type };
   }
 

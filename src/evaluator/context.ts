@@ -26,22 +26,19 @@ const toValue = (raw: unknown): Value => {
   return { type: "null" };
 };
 
+const makeContext = (bindings: Record<string, Value>, parent?: Context): Context => ({
+  resolve: (name: string): Value | undefined => {
+    if (name in bindings) return bindings[name];
+    return parent?.resolve(name);
+  },
+  withScope: (childBindings: Record<string, Value>): Context =>
+    makeContext(childBindings, makeContext(bindings, parent)),
+});
+
 export const createContext = (root: Record<string, unknown>): Context => {
   const rootValues: Record<string, Value> = {};
   for (const [key, val] of Object.entries(root)) {
     rootValues[key] = toValue(val);
   }
-
-  const make = (scopes: Record<string, Value>[]): Context => ({
-    resolve: (name: string): Value | undefined => {
-      for (let i = scopes.length - 1; i >= 0; i--) {
-        const scope = scopes[i]!;
-        if (name in scope) return scope[name];
-      }
-      return undefined;
-    },
-    withScope: (bindings: Record<string, Value>): Context => make([...scopes, bindings]),
-  });
-
-  return make([rootValues]);
+  return makeContext(rootValues);
 };

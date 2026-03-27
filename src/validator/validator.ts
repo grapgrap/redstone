@@ -1,14 +1,9 @@
-import type { Expression, Operator } from "../ast";
+import type { Expression } from "../ast";
+import { isScalarLiteral, expectedArity } from "../ast";
 import type { ContextSchema } from "../schema";
 import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
 import type { Diagnostic } from "./diagnostic";
 import { infer } from "./infer";
-
-// ─── 항수 매핑 ─────────────────────────────────
-
-const UNARY_OPERATORS: Set<string> = new Set(["not"]);
-
-const expectedArity = (operator: Operator): number => (UNARY_OPERATORS.has(operator) ? 1 : 2);
 
 // ─── 구조 검증 ─────────────────────────────────
 
@@ -17,18 +12,7 @@ const validateStructure = (
   functions: FunctionRegistry,
   diagnostics: Diagnostic[],
 ): void => {
-  if (
-    expression.type === "string" ||
-    expression.type === "number" ||
-    expression.type === "boolean" ||
-    expression.type === "null" ||
-    expression.type === "datetime" ||
-    expression.type === "date" ||
-    expression.type === "time" ||
-    expression.type === "currency"
-  ) {
-    return;
-  }
+  if (isScalarLiteral(expression)) return;
 
   if (expression.type === "identifier") {
     if (!expression.name || typeof expression.name !== "string") {
@@ -124,9 +108,7 @@ export const validate = (
   functions: FunctionRegistry,
 ): Diagnostic[] => {
   const diagnostics: Diagnostic[] = [];
-
   validateStructure(expression, functions, diagnostics);
   infer(expression, schema, types, operators, functions, diagnostics);
-
   return diagnostics;
 };
