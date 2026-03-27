@@ -38,17 +38,17 @@ AST 노드가 표현할 수 있는 값의 종류를 정의한다. 각 type은 �
 | `time`     | `{ "time": "09:30:00", "timezone": "Asia/Seoul" }`    | time(string), timezone(string) |
 | `currency` | `{ "amount": 1000, "code": "KRW" }`                   | amount(number), code(string)   |
 
-**Container Expression** — 내부에 표현식 노드를 포함
+**Container** — 런타임 값 전용 (AST 표현식 노드로는 존재하지 않음)
 
 | type     | 키           | 내용                     |
 | -------- | ------------ | ------------------------ |
-| `array`  | `items`      | 표현식 노드의 배열       |
-| `object` | `properties` | 이름-표현식 노드 쌍      |
+| `array`  | `items`      | 값의 배열                |
+| `object` | `properties` | 이름-값 쌍              |
 
 ### 핵심 동작
 
 - Primitive: 자기 자신으로 평가된다
-- Container: 내부 표현식 노드를 각각 평가한 뒤 배열/객체로 조립한다
+- Container: context에서 참조되어 런타임에 사용된다. AST에서 인라인으로 구성하지 않는다
 - Container는 동등 비교(deep equal)를 지원한다. array는 순서와 요소가 일치해야 동등하고, object는 키-값 쌍이 일치하면 동등하다 (키 순서 무관)
 - 구조체 타입의 필드는 access 노드로 접근 가능하다. 어떤 필드가 유효한지는 type 정의가 결정한다
 
