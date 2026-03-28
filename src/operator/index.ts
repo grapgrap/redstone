@@ -1,9 +1,4 @@
-export type {
-  OperandType,
-  OperatorDeclaration,
-  OperatorDefinition,
-  OperatorRegistry,
-} from "./model";
+export type { OperatorDeclaration, OperatorDefinition, OperatorRegistry } from "./model";
 export { createOperatorRegistry } from "./registry";
 export { NumberArithmetic, NumberComparable } from "./number";
 export {

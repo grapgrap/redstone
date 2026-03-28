@@ -3,12 +3,10 @@ import type { TypeExpression } from "../type-system/type-expression";
 import type { Value, ValueType } from "../type-system/model";
 import type { Result } from "../evaluator/model";
 
-export type OperandType = ValueType | "*";
-
 export interface OperatorDeclaration {
   name: string;
   operators: Operator[];
-  operands: OperandType[];
+  operands: ValueType[];
   returnType: TypeExpression;
 }
 

@@ -18,7 +18,7 @@ export const StringContains: OperatorDefinition = {
 export const ArrayContains: OperatorDefinition = {
   name: "contains",
   operators: ["contains"],
-  operands: ["array", "*"],
+  operands: ["array"],
   returnType: { type: "boolean" },
   execute: (_, operands) => {
     const left = operands[0] as { type: "array"; items: Value[] };
