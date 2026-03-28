@@ -29,7 +29,7 @@ AST의 정합성을 실행 전에 검증하는 정적 분석기. schema를 기�
 - access 검증: object가 유효한 표현식인지, property가 문자열인지
 - index 검증: object와 index가 유효한 표현식인지
 - 함수 검증: 레지스트리 존재 여부, 인자 수
-- 형변환 검증: 형변환 레지스트리에서 이름 기반 조회, 인자 1개 제약
+- 형변환 검증: conversion 노드의 이름이 형변환 레지스트리에 등록되어 있는지 확인. 인자 1개 제약은 AST 구조(`operand` 단일 필드)가 강제
 - lambda 검증: params가 유효한 identifier인지, body가 유효한 표현식인지
 
 **타입 검증**:

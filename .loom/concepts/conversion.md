@@ -8,7 +8,7 @@
 
 ### 핵심 시나리오
 
-- `toDate(timestamp)`처럼 함수 호출 문법으로 datetime → date 변환을 수행한다
+- `{ type: "conversion", name: "toDate", operand: expr }`처럼 conversion 노드로 datetime → date 변환을 표현한다
 - validator는 형변환 레지스트리에서 소스 타입을 확인하여 타입 오류를 정적으로 검출한다
 - 새로운 형변환을 추가하려면 ConversionDefinition을 정의하고 레지스트리에 등록한다
 
@@ -20,14 +20,13 @@
   - **Declaration**: `name`(선택적), `targetType` — JSON-직렬화 가능한 포팅 계약
   - **Implementation**: `convert` — 플랫폼별 변환 함수
 - ConversionRegistry: (소스 타입, 타겟 타입) 쌍으로 등록·조회하는 저장소. 이름 기반 조회도 지원
-- 이름 기반 형변환: AST에서는 function 노드로 표현된다 (e.g., `{ type: "function", name: "toDate", params: [...] }`)
+- conversion 노드: AST에서 독립 노드 타입으로 표현된다 (`{ type: "conversion", name: "toDate", operand: expr }`). `operand`는 단일 표현식 필드이며, 형변환이 항상 인자 1개라는 제약이 AST 구조에 녹아 있다
 
 ### 핵심 동작
 
 - 등록: `conversions.register(sourceType, definitions[])` — 소스 타입에 대한 변환 배열을 등록
-- evaluator: function 노드를 만나면 형변환 레지스트리를 **우선** 조회하고, 없으면 함수 레지스트리에서 조회한다
-- validator: 동일한 우선순위로 형변환 레지스트리에서 이름을 조회하여 소스 타입과 반환 타입을 추론한다
-- 형변환은 인자 1개만 받는다 (구조 검증에서 강제)
+- evaluator: conversion 노드를 만나면 형변환 레지스트리에서 이름으로 조회하여 실행한다
+- validator: conversion 노드의 operand 타입이 소스 타입과 일치하는지 검증하고, 반환 타입을 추론한다
 
 ## 트레이드오프
 
