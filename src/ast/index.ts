@@ -11,5 +11,6 @@ export type {
   OperatorNode,
   FunctionNode,
   LambdaNode,
+  ConversionNode,
 } from "./model";
 export { isScalarLiteral, expectedArity, UNARY_OPERATORS } from "./guards";

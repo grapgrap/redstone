@@ -62,21 +62,6 @@ const validateStructure = (
     }
 
     if (expr.type === "function") {
-      const conversionEntry = conversions.lookupByName(expr.name);
-      if (conversionEntry) {
-        if (expr.params.length !== 1) {
-          diagnostics.push({
-            category: "structure",
-            message: `"${expr.name}" 형변환은 인자 1개가 필요하지만 ${expr.params.length}개입니다`,
-            node: expr,
-          });
-        }
-        for (const param of expr.params) {
-          walk(param);
-        }
-        return;
-      }
-
       const definition = functions.lookup(expr.name);
       if (!definition) {
         diagnostics.push({
@@ -94,6 +79,19 @@ const validateStructure = (
       for (const param of expr.params) {
         walk(param);
       }
+      return;
+    }
+
+    if (expr.type === "conversion") {
+      const entry = conversions.lookupByName(expr.name);
+      if (!entry) {
+        diagnostics.push({
+          category: "reference",
+          message: `"${expr.name}" 형변환이 등록되지 않았습니다`,
+          node: expr,
+        });
+      }
+      walk(expr.operand);
       return;
     }
 

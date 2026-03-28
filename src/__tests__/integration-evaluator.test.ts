@@ -923,36 +923,36 @@ describe("contains 연산자", () => {
 describe("명시적 형변환: datetime → date, time", () => {
   it("toDate: datetime → date", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toDate",
-      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
+      operand: { type: "datetime", value: "2026-03-28T12:00:00Z" },
     };
     expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "UTC" } });
   });
 
   it("toDate: timezone 보존", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toDate",
-      params: [{ type: "datetime", value: "2026-03-28T21:00:00+09:00" }],
+      operand: { type: "datetime", value: "2026-03-28T21:00:00+09:00" },
     };
     expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "+09:00" } });
   });
 
   it("toTime: datetime → time", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toTime",
-      params: [{ type: "datetime", value: "2026-03-28T14:30:00Z" }],
+      operand: { type: "datetime", value: "2026-03-28T14:30:00Z" },
     };
     expect(run(expr)).toEqual({ type: "time", value: { time: "14:30:00", timezone: "UTC" } });
   });
 
   it("toDate: 잘못된 형식 → failure", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toDate",
-      params: [{ type: "datetime", value: "not-a-date" }],
+      operand: { type: "datetime", value: "not-a-date" },
     };
     expect(runFailure(expr)).toContain("변환");
   });
@@ -963,9 +963,9 @@ describe("명시적 형변환: datetime → date, time", () => {
       operator: ">",
       operands: [
         {
-          type: "function",
+          type: "conversion",
           name: "toDate",
-          params: [{ type: "datetime", value: "2026-03-29T00:00:00Z" }],
+          operand: { type: "datetime", value: "2026-03-29T00:00:00Z" },
         },
         { type: "date", value: { date: "2026-03-28", timezone: "UTC" } },
       ],
@@ -1968,27 +1968,27 @@ describe("엣지 케이스", () => {
   describe("형변환 경계", () => {
     it("toDate: 소수점 초 포함 datetime", () => {
       const expr: Expression = {
-        type: "function",
+        type: "conversion",
         name: "toDate",
-        params: [{ type: "datetime", value: "2026-03-28T12:30:45.123Z" }],
+        operand: { type: "datetime", value: "2026-03-28T12:30:45.123Z" },
       };
       expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "UTC" } });
     });
 
     it("toTime: 소수점 초 포함 datetime", () => {
       const expr: Expression = {
-        type: "function",
+        type: "conversion",
         name: "toTime",
-        params: [{ type: "datetime", value: "2026-03-28T12:30:45.999Z" }],
+        operand: { type: "datetime", value: "2026-03-28T12:30:45.999Z" },
       };
       expect(run(expr)).toEqual({ type: "time", value: { time: "12:30:45", timezone: "UTC" } });
     });
 
     it("toDate: timezone 없는 datetime", () => {
       const expr: Expression = {
-        type: "function",
+        type: "conversion",
         name: "toDate",
-        params: [{ type: "datetime", value: "2026-03-28T12:00:00" }],
+        operand: { type: "datetime", value: "2026-03-28T12:00:00" },
       };
       expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "UTC" } });
     });

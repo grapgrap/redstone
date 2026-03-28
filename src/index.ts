@@ -11,6 +11,7 @@ export type {
   OperatorNode,
   FunctionNode,
   LambdaNode,
+  ConversionNode,
 } from "./ast/model";
 
 export type { Result, Success, Failure, EvaluationError } from "./evaluator/model";

@@ -51,6 +51,14 @@ export interface LambdaNode {
   body: Expression;
 }
 
+// ─── 형변환 ─────────────────────────────────────
+
+export interface ConversionNode {
+  type: "conversion";
+  name: string;
+  operand: Expression;
+}
+
 // ─── 표현식 ─────────────────────────────────────
 
 export type Expression =
@@ -60,4 +68,5 @@ export type Expression =
   | IndexNode
   | OperatorNode
   | FunctionNode
-  | LambdaNode;
+  | LambdaNode
+  | ConversionNode;

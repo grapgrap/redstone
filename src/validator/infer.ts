@@ -114,6 +114,10 @@ export const infer = (
       return inferFunction(expr, currentScope);
     }
 
+    if (expr.type === "conversion") {
+      return inferConversion(expr, currentScope);
+    }
+
     if (expr.type === "lambda") {
       diagnostics.push({
         category: "structure",
@@ -305,21 +309,6 @@ export const infer = (
     expr: Expression & { type: "function" },
     currentScope?: Record<string, TypeExpression>,
   ): TypeExpression => {
-    const conversionEntry = conversions.lookupByName(expr.name);
-    if (conversionEntry) {
-      if (expr.params[0]) {
-        const argType = infer_(expr.params[0], currentScope);
-        if (argType.type !== conversionEntry.sourceType && argType.type !== "unknown") {
-          diagnostics.push({
-            category: "type",
-            message: `"${expr.name}" 형변환은 ${conversionEntry.sourceType} 타입을 받지만 ${argType.type}입니다`,
-            node: expr,
-          });
-        }
-      }
-      return { type: conversionEntry.definition.targetType };
-    }
-
     const definition = functions.lookup(expr.name);
     if (!definition) {
       diagnostics.push({
@@ -371,6 +360,34 @@ export const infer = (
     }
 
     return substituteBindings(signature.returns, bindings);
+  };
+
+  // ─── conversion ─────────────────────────────────
+
+  const inferConversion = (
+    expr: Expression & { type: "conversion" },
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    const entry = conversions.lookupByName(expr.name);
+    if (!entry) {
+      diagnostics.push({
+        category: "reference",
+        message: `"${expr.name}" 형변환이 등록되지 않았습니다`,
+        node: expr,
+      });
+      return { type: "unknown" };
+    }
+
+    const argType = infer_(expr.operand, currentScope);
+    if (argType.type !== entry.sourceType && argType.type !== "unknown") {
+      diagnostics.push({
+        category: "type",
+        message: `"${expr.name}" 형변환은 ${entry.sourceType} 타입을 받지만 ${argType.type}입니다`,
+        node: expr,
+      });
+    }
+
+    return { type: entry.definition.targetType };
   };
 
   return infer_(expression, scope);

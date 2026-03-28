@@ -7,6 +7,7 @@ import type { Value } from "../type-system/model";
 import type { TypeRegistry } from "../type-system/model";
 import type { OperatorRegistry } from "../operator/model";
 import type { FunctionRegistry } from "../function/model";
+import type { ConversionRegistry } from "../conversion/model";
 import type { Registries } from "../registries";
 import type { Result } from "./model";
 import { success, failure } from "./model";
@@ -247,6 +248,28 @@ const evalFunction = (
   return definition.execute(evaluatedParams, evaluateLambda);
 };
 
+// ─── conversion ─────────────────────────────────
+
+const evalConversion = (
+  expr: Expression & { type: "conversion" },
+  ctx: Context,
+  eval_: Eval,
+  conversions: ConversionRegistry,
+): Result<Value> => {
+  const entry = conversions.lookupByName(expr.name);
+  if (!entry) {
+    return failure({
+      category: "reference",
+      message: `"${expr.name}" 형변환이 등록되지 않았습니다`,
+      node: expr,
+    });
+  }
+
+  const argResult = eval_(expr.operand, ctx);
+  if (!argResult.ok) return argResult;
+  return entry.definition.convert(argResult.value);
+};
+
 // ─── evaluate ─────────────────────────────────
 
 export const evaluate = (
@@ -262,16 +285,8 @@ export const evaluate = (
     if (expr.type === "access") return evalAccess(expr, ctx, eval_, types);
     if (expr.type === "index") return evalIndex(expr, ctx, eval_);
     if (expr.type === "operator") return evalOperator(expr, ctx, eval_, operators);
-
-    if (expr.type === "function") {
-      const conversionEntry = conversions.lookupByName(expr.name);
-      if (conversionEntry) {
-        const argResult = eval_(expr.params[0]!, ctx);
-        if (!argResult.ok) return argResult;
-        return conversionEntry.definition.convert(argResult.value);
-      }
-      return evalFunction(expr, ctx, eval_, functions);
-    }
+    if (expr.type === "function") return evalFunction(expr, ctx, eval_, functions);
+    if (expr.type === "conversion") return evalConversion(expr, ctx, eval_, conversions);
 
     if (expr.type === "lambda") {
       return failure({

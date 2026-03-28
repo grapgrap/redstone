@@ -234,18 +234,18 @@ describe("유효한 AST — 빈 diagnostic", () => {
 
   it("명시적 형변환 toDate", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toDate",
-      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
+      operand: { type: "datetime", value: "2026-03-28T12:00:00Z" },
     };
     expect(runValidate(expr)).toEqual([]);
   });
 
   it("명시적 형변환 toTime", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toTime",
-      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
+      operand: { type: "datetime", value: "2026-03-28T12:00:00Z" },
     };
     expect(runValidate(expr)).toEqual([]);
   });
@@ -291,7 +291,7 @@ describe("유효한 AST — 빈 diagnostic", () => {
       type: "operator",
       operator: ">",
       operands: [
-        { type: "function", name: "toDate", params: [{ type: "identifier", name: "createdAt" }] },
+        { type: "conversion", name: "toDate", operand: { type: "identifier", name: "createdAt" } },
         { type: "identifier", name: "birthDate" },
       ],
     };
@@ -462,25 +462,22 @@ describe("타입 에러 검출", () => {
 
   it("형변환 소스 타입 불일치 → diagnostic", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toDate",
-      params: [{ type: "string", value: "not-datetime" }],
+      operand: { type: "string", value: "not-datetime" },
     };
     const diagnostics = runValidate(expr);
     expect(diagnostics.some((d) => d.category === "type")).toBe(true);
   });
 
-  it("형변환 인자 수 불일치 → diagnostic", () => {
+  it("미등록 형변환 이름 → diagnostic", () => {
     const expr: Expression = {
-      type: "function",
-      name: "toDate",
-      params: [
-        { type: "datetime", value: "2026-03-28T00:00:00Z" },
-        { type: "datetime", value: "2026-03-29T00:00:00Z" },
-      ],
+      type: "conversion",
+      name: "toUnknown",
+      operand: { type: "datetime", value: "2026-03-28T00:00:00Z" },
     };
     const diagnostics = runValidate(expr);
-    expect(diagnostics.some((d) => d.category === "structure")).toBe(true);
+    expect(diagnostics.some((d) => d.category === "reference")).toBe(true);
   });
 
   it("array<string> contains number → diagnostic", () => {
@@ -634,18 +631,18 @@ describe("타입 추론 정확성", () => {
 
   it("toDate → date", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toDate",
-      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
+      operand: { type: "datetime", value: "2026-03-28T12:00:00Z" },
     };
     expect(runInfer(expr).result).toEqual({ type: "date" });
   });
 
   it("toTime → time", () => {
     const expr: Expression = {
-      type: "function",
+      type: "conversion",
       name: "toTime",
-      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
+      operand: { type: "datetime", value: "2026-03-28T12:00:00Z" },
     };
     expect(runInfer(expr).result).toEqual({ type: "time" });
   });
@@ -1023,7 +1020,7 @@ describe("복합 비즈니스 규칙 — validator", () => {
       type: "operator",
       operator: ">=",
       operands: [
-        { type: "function", name: "toDate", params: [{ type: "identifier", name: "createdAt" }] },
+        { type: "conversion", name: "toDate", operand: { type: "identifier", name: "createdAt" } },
         { type: "identifier", name: "birthDate" },
       ],
     };
