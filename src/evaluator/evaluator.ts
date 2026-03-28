@@ -1,7 +1,6 @@
 import type { Expression, LambdaNode } from "../ast/model";
 import { isScalarLiteral, UNARY_OPERATORS } from "../ast/guards";
 import { isTruthy, isBooleanOrNull } from "../operator/logical";
-import { deepEqual } from "../operator/equalable";
 import { NULL_VALUE, TRUE_VALUE, FALSE_VALUE } from "../type-system/constants";
 import type { Value } from "../type-system/model";
 import type { TypeRegistry } from "../type-system/model";
@@ -122,31 +121,6 @@ const evalOperator = (
     }
 
     return definition.execute(operator, [operand]);
-  }
-
-  // contains (sugar)
-  if (operator === "contains") {
-    const leftResult = eval_(operands[0]!, ctx);
-    if (!leftResult.ok) return leftResult;
-    const rightResult = eval_(operands[1]!, ctx);
-    if (!rightResult.ok) return rightResult;
-
-    const left = leftResult.value;
-    const right = rightResult.value;
-
-    if (left.type === "string" && right.type === "string") {
-      return success({ type: "boolean" as const, value: left.value.includes(right.value) });
-    }
-    if (left.type === "array") {
-      const found = left.items.some((item) => deepEqual(item, right));
-      return success({ type: "boolean" as const, value: found });
-    }
-
-    return failure({
-      category: "type",
-      message: `"contains" 연산자는 string 또는 array에서만 사용할 수 있습니다`,
-      node: expr,
-    });
   }
 
   // short-circuit (and, or)

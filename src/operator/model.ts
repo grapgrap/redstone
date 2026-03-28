@@ -3,15 +3,18 @@ import type { TypeExpression } from "../type-system/type-expression";
 import type { Value, ValueType } from "../type-system/model";
 import type { Result } from "../evaluator/model";
 
+export type OperandType = ValueType | "*";
+
 export interface OperatorDeclaration {
   name: string;
   operators: Operator[];
-  operands: ValueType[];
+  operands: OperandType[];
   returnType: TypeExpression;
 }
 
 export interface OperatorDefinition extends OperatorDeclaration {
   execute: (operator: Operator, operands: Value[]) => Result<Value>;
+  inferOperands?: (operandTypes: TypeExpression[]) => string | undefined;
 }
 
 export interface OperatorRegistry {

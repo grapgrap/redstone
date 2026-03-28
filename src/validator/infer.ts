@@ -172,52 +172,6 @@ const inferOperator = (
   operators: OperatorRegistry,
   diagnostics: Diagnostic[],
 ): TypeExpression => {
-  // contains (sugar)
-  if (expr.operator === "contains") {
-    const leftType = infer_(expr.operands[0]!, scope);
-    const rightType = infer_(expr.operands[1]!, scope);
-
-    if (isOptional(leftType)) {
-      diagnostics.push({
-        category: "type",
-        message: "optional 타입에 직접 연산할 수 없습니다. coalesce를 사용하세요",
-        node: expr,
-      });
-      return { type: "unknown" };
-    }
-
-    if (leftType.type === "string") {
-      if (rightType.type !== "string" && rightType.type !== "unknown") {
-        diagnostics.push({
-          category: "type",
-          message: `string contains는 string만 허용하지만 ${rightType.type}입니다`,
-          node: expr,
-        });
-      }
-      return { type: "boolean" };
-    }
-
-    if (leftType.type === "array") {
-      const elementType = leftType.typeParameters?.[0];
-      if (elementType && rightType.type !== elementType.type && rightType.type !== "unknown") {
-        diagnostics.push({
-          category: "type",
-          message: `array<${elementType.type}> contains에 ${rightType.type}은 허용되지 않습니다`,
-          node: expr,
-        });
-      }
-      return { type: "boolean" };
-    }
-
-    diagnostics.push({
-      category: "type",
-      message: `"contains" 연산자는 string 또는 array에서만 사용할 수 있습니다`,
-      node: expr,
-    });
-    return { type: "unknown" };
-  }
-
-  // general
   const operandTypes = expr.operands.map((operand) => infer_(operand, scope));
 
   for (const operandType of operandTypes) {
@@ -241,6 +195,14 @@ const inferOperator = (
     });
     return { type: "unknown" };
   }
+
+  if (definition.inferOperands) {
+    const error = definition.inferOperands(operandTypes);
+    if (error) {
+      diagnostics.push({ category: "type", message: error, node: expr });
+    }
+  }
+
   return definition.returnType;
 };
 

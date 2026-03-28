@@ -11,6 +11,7 @@ import {
   CurrencyNumberDivide,
 } from "./operator/currency";
 import { Equalable } from "./operator/equalable";
+import { StringContains, ArrayContains } from "./operator/contains";
 import { DatetimeComparable, DateComparable, TimeComparable } from "./operator/date";
 import {
   BooleanLogical,
@@ -29,7 +30,7 @@ export const registerBuiltins = (registries: Registries): void => {
   registerBuiltinTypes(types);
 
   operators.register("number", [NumberArithmetic, NumberComparable, Equalable]);
-  operators.register("string", [Equalable]);
+  operators.register("string", [Equalable, StringContains]);
   operators.register("boolean", [Equalable, BooleanLogical, BooleanNot, BooleanNullLogical]);
   operators.register("null", [Equalable, NullLogical, NullNot, NullBooleanLogical]);
   operators.register("datetime", [Equalable, DatetimeComparable]);
@@ -45,7 +46,7 @@ export const registerBuiltins = (registries: Registries): void => {
     NumberCurrencyScale,
     CurrencyNumberDivide,
   ]);
-  operators.register("array", [Equalable]);
+  operators.register("array", [Equalable, ArrayContains]);
   operators.register("object", [Equalable]);
 
   functions.register(Filter, Map, Sum, Any, Every, Coalesce);

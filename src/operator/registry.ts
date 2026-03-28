@@ -1,8 +1,8 @@
 import type { Operator } from "../ast/model";
 import type { ValueType } from "../type-system/model";
-import type { OperatorDefinition, OperatorRegistry } from "./model";
+import type { OperandType, OperatorDefinition, OperatorRegistry } from "./model";
 
-const buildKey = (operator: string, operandTypes: ValueType[]): string =>
+const buildKey = (operator: string, operandTypes: OperandType[]): string =>
   `${operator}:${operandTypes.join(",")}`;
 
 export const createOperatorRegistry = (): OperatorRegistry => {
@@ -25,7 +25,13 @@ export const createOperatorRegistry = (): OperatorRegistry => {
     operandTypes: ValueType[],
   ): OperatorDefinition | undefined => {
     const key = buildKey(operator, operandTypes);
-    return entries.get(key);
+    const exact = entries.get(key);
+    if (exact) return exact;
+
+    if (operandTypes.length === 2) {
+      return entries.get(buildKey(operator, [operandTypes[0]!, "*"]));
+    }
+    return undefined;
   };
 
   return { register, lookup };
