@@ -1,8 +1,11 @@
-import type { Expression } from "../ast";
-import { isScalarLiteral, expectedArity } from "../ast";
-import type { ContextSchema } from "../schema";
-import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
-import type { Diagnostic } from "./diagnostic";
+import type { Expression } from "../ast/model";
+import { isScalarLiteral, expectedArity } from "../ast/guards";
+import type { ContextSchema } from "../schema/model";
+import type { TypeRegistry } from "../type-system/model";
+import type { OperatorRegistry } from "../operator/model";
+import type { FunctionRegistry } from "../function/model";
+import type { ConversionRegistry } from "../conversion/model";
+import type { Diagnostic } from "./model";
 import { infer } from "./infer";
 
 // ─── 구조 검증 ─────────────────────────────────
@@ -10,6 +13,7 @@ import { infer } from "./infer";
 const validateStructure = (
   expression: Expression,
   functions: FunctionRegistry,
+  conversions: ConversionRegistry,
   diagnostics: Diagnostic[],
 ): void => {
   if (isScalarLiteral(expression)) return;
@@ -26,7 +30,7 @@ const validateStructure = (
   }
 
   if (expression.type === "access") {
-    validateStructure(expression.object, functions, diagnostics);
+    validateStructure(expression.object, functions, conversions, diagnostics);
     if (!expression.property || typeof expression.property !== "string") {
       diagnostics.push({
         category: "structure",
@@ -38,8 +42,8 @@ const validateStructure = (
   }
 
   if (expression.type === "index") {
-    validateStructure(expression.object, functions, diagnostics);
-    validateStructure(expression.index, functions, diagnostics);
+    validateStructure(expression.object, functions, conversions, diagnostics);
+    validateStructure(expression.index, functions, conversions, diagnostics);
     return;
   }
 
@@ -53,12 +57,28 @@ const validateStructure = (
       });
     }
     for (const operand of expression.operands) {
-      validateStructure(operand, functions, diagnostics);
+      validateStructure(operand, functions, conversions, diagnostics);
     }
     return;
   }
 
   if (expression.type === "function") {
+    // 명시적 형변환 확인
+    const conversionEntry = conversions.lookupByName(expression.name);
+    if (conversionEntry) {
+      if (expression.params.length !== 1) {
+        diagnostics.push({
+          category: "structure",
+          message: `"${expression.name}" 형변환은 인자 1개가 필요하지만 ${expression.params.length}개입니다`,
+          node: expression,
+        });
+      }
+      for (const param of expression.params) {
+        validateStructure(param, functions, conversions, diagnostics);
+      }
+      return;
+    }
+
     const definition = functions.lookup(expression.name);
     if (!definition) {
       diagnostics.push({
@@ -74,7 +94,7 @@ const validateStructure = (
       });
     }
     for (const param of expression.params) {
-      validateStructure(param, functions, diagnostics);
+      validateStructure(param, functions, conversions, diagnostics);
     }
     return;
   }
@@ -87,7 +107,7 @@ const validateStructure = (
         node: expression,
       });
     }
-    validateStructure(expression.body, functions, diagnostics);
+    validateStructure(expression.body, functions, conversions, diagnostics);
     return;
   }
 
@@ -106,9 +126,10 @@ export const validate = (
   types: TypeRegistry,
   operators: OperatorRegistry,
   functions: FunctionRegistry,
+  conversions: ConversionRegistry,
 ): Diagnostic[] => {
   const diagnostics: Diagnostic[] = [];
-  validateStructure(expression, functions, diagnostics);
-  infer(expression, schema, types, operators, functions, diagnostics);
+  validateStructure(expression, functions, conversions, diagnostics);
+  infer(expression, schema, types, operators, functions, conversions, diagnostics);
   return diagnostics;
 };

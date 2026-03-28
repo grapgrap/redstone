@@ -1,4 +1,4 @@
-export type { Value, ValueType, ScalarValue, ContainerValue } from "./type-system/values";
+export type { Value, ValueType, ScalarValue, ContainerValue } from "./type-system/model";
 export type { TypeExpression } from "./type-system/type-expression";
 export { typeVar, arrayOf, optional, lambda } from "./type-system/type-expression";
 
@@ -11,35 +11,31 @@ export type {
   OperatorNode,
   FunctionNode,
   LambdaNode,
-} from "./ast";
+} from "./ast/model";
 
-export type { Result, Success, Failure, EvaluationError } from "./result";
-export { success, failure } from "./result";
+export type { Result, Success, Failure, EvaluationError } from "./evaluator/model";
+export { success, failure } from "./evaluator/model";
 
-export type {
-  TypeDefinition,
-  TypeRegistry,
-  OperatorDefinition,
-  OperatorRegistry,
-  FunctionSignature,
-  FunctionDefinition,
-  FunctionRegistry,
-  ConversionDefinition,
-  ConversionRegistry,
-} from "./registry";
-export {
-  createTypeRegistry,
-  createOperatorRegistry,
-  createFunctionRegistry,
-  createConversionRegistry,
-} from "./registry";
+export type { TypeDefinition, TypeRegistry } from "./type-system/model";
+export { createTypeRegistry } from "./type-system/registry";
 
-export type { ContextSchema, SchemaField } from "./schema";
+export type { OperatorDefinition, OperatorRegistry } from "./operator/model";
+export { createOperatorRegistry } from "./operator/registry";
 
-export type { Diagnostic } from "./validator";
-export { validate, infer } from "./validator";
+export type { FunctionSignature, FunctionDefinition, FunctionRegistry } from "./function/model";
+export { createFunctionRegistry } from "./function/registry";
 
-export type { Context } from "./evaluator";
-export { createContext, evaluate } from "./evaluator";
+export type { ConversionDefinition, ConversionRegistry } from "./conversion/model";
+export { createConversionRegistry } from "./conversion/registry";
+
+export type { ContextSchema, SchemaField } from "./schema/model";
+
+export type { Diagnostic } from "./validator/model";
+export { validate } from "./validator/validator";
+export { infer } from "./validator/infer";
+
+export type { Context } from "./context/model";
+export { createContext } from "./context/context";
+export { evaluate } from "./evaluator/evaluator";
 
 export { registerBuiltins } from "./builtins";

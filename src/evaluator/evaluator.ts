@@ -1,30 +1,25 @@
-import type { Expression, LambdaNode } from "../ast";
-import {
-  isScalarLiteral,
-  isTruthy,
-  isBooleanOrNull,
-  UNARY_OPERATORS,
-  NULL_VALUE,
-  TRUE_VALUE,
-  FALSE_VALUE,
-} from "../ast";
-import type { Value } from "../type-system/values";
-import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
-import type { Result } from "../result";
-import { success, failure } from "../result";
-import type { Context } from "./context";
+import type { Expression, LambdaNode } from "../ast/model";
+import { isScalarLiteral, UNARY_OPERATORS } from "../ast/guards";
+import { isTruthy, isBooleanOrNull } from "../operator/logical";
+import { deepEqual } from "../operator/equalable";
+import { NULL_VALUE, TRUE_VALUE, FALSE_VALUE } from "../type-system/constants";
+import type { Value } from "../type-system/model";
+import type { TypeRegistry } from "../type-system/model";
+import type { OperatorRegistry } from "../operator/model";
+import type { FunctionRegistry } from "../function/model";
+import type { ConversionRegistry } from "../conversion/model";
+import type { Result } from "./model";
+import { success, failure } from "./model";
+import type { Context } from "../context/model";
 
 const SHORT_CIRCUIT_OPERATORS: ReadonlySet<string> = new Set(["and", "or"]);
+const CONTAINS_OPERATOR = "contains";
 
 const SUCCESS_NULL = success(NULL_VALUE);
 
 // ─── 구조체 필드 접근 ──────────────────────────
 
-const accessStructField = (
-  value: Value,
-  property: string,
-  types: TypeRegistry,
-): Value | undefined => {
+const accessField = (value: Value, property: string, types: TypeRegistry): Value | undefined => {
   const typeDef = types.lookup(value.type);
   if (!typeDef?.fields?.[property]) return undefined;
 
@@ -46,6 +41,7 @@ export const evaluate = (
   types: TypeRegistry,
   operators: OperatorRegistry,
   functions: FunctionRegistry,
+  conversions: ConversionRegistry,
 ): Result<Value> => {
   if (isScalarLiteral(expression)) {
     return success(expression);
@@ -56,7 +52,14 @@ export const evaluate = (
   }
 
   if (expression.type === "access") {
-    const objectResult = evaluate(expression.object, context, types, operators, functions);
+    const objectResult = evaluate(
+      expression.object,
+      context,
+      types,
+      operators,
+      functions,
+      conversions,
+    );
     if (!objectResult.ok) return objectResult;
 
     const object = objectResult.value;
@@ -66,14 +69,21 @@ export const evaluate = (
       return success(object.properties[expression.property] ?? NULL_VALUE);
     }
 
-    const fieldValue = accessStructField(object, expression.property, types);
+    const fieldValue = accessField(object, expression.property, types);
     if (fieldValue) return success(fieldValue);
 
     return SUCCESS_NULL;
   }
 
   if (expression.type === "index") {
-    const objectResult = evaluate(expression.object, context, types, operators, functions);
+    const objectResult = evaluate(
+      expression.object,
+      context,
+      types,
+      operators,
+      functions,
+      conversions,
+    );
     if (!objectResult.ok) return objectResult;
 
     const object = objectResult.value;
@@ -87,7 +97,14 @@ export const evaluate = (
       });
     }
 
-    const indexResult = evaluate(expression.index, context, types, operators, functions);
+    const indexResult = evaluate(
+      expression.index,
+      context,
+      types,
+      operators,
+      functions,
+      conversions,
+    );
     if (!indexResult.ok) return indexResult;
 
     const index = indexResult.value;
@@ -99,11 +116,26 @@ export const evaluate = (
   }
 
   if (expression.type === "operator") {
-    return evaluateOperator(expression, context, types, operators, functions);
+    return evaluateOperator(expression, context, types, operators, functions, conversions);
   }
 
   if (expression.type === "function") {
-    return evaluateFunction(expression, context, types, operators, functions);
+    // 명시적 형변환 조회
+    const conversionEntry = conversions.lookupByName(expression.name);
+    if (conversionEntry) {
+      const argResult = evaluate(
+        expression.params[0]!,
+        context,
+        types,
+        operators,
+        functions,
+        conversions,
+      );
+      if (!argResult.ok) return argResult;
+      return conversionEntry.definition.convert(argResult.value);
+    }
+
+    return evaluateFunction(expression, context, types, operators, functions, conversions);
   }
 
   if (expression.type === "lambda") {
@@ -125,11 +157,12 @@ const evaluateOperator = (
   types: TypeRegistry,
   operators: OperatorRegistry,
   functions: FunctionRegistry,
+  conversions: ConversionRegistry,
 ): Result<Value> => {
   const { operator, operands } = expression;
 
   if (UNARY_OPERATORS.has(operator)) {
-    const operandResult = evaluate(operands[0]!, context, types, operators, functions);
+    const operandResult = evaluate(operands[0]!, context, types, operators, functions, conversions);
     if (!operandResult.ok) return operandResult;
 
     const operand = operandResult.value;
@@ -153,8 +186,32 @@ const evaluateOperator = (
     return definition.execute(operator, [operand]);
   }
 
+  if (operator === CONTAINS_OPERATOR) {
+    const leftResult = evaluate(operands[0]!, context, types, operators, functions, conversions);
+    if (!leftResult.ok) return leftResult;
+    const rightResult = evaluate(operands[1]!, context, types, operators, functions, conversions);
+    if (!rightResult.ok) return rightResult;
+
+    const left = leftResult.value;
+    const right = rightResult.value;
+
+    if (left.type === "string" && right.type === "string") {
+      return success({ type: "boolean" as const, value: left.value.includes(right.value) });
+    }
+    if (left.type === "array") {
+      const found = left.items.some((item) => deepEqual(item, right));
+      return success({ type: "boolean" as const, value: found });
+    }
+
+    return failure({
+      category: "type",
+      message: `"contains" 연산자는 string 또는 array에서만 사용할 수 있습니다`,
+      node: expression,
+    });
+  }
+
   if (SHORT_CIRCUIT_OPERATORS.has(operator)) {
-    const leftResult = evaluate(operands[0]!, context, types, operators, functions);
+    const leftResult = evaluate(operands[0]!, context, types, operators, functions, conversions);
     if (!leftResult.ok) return leftResult;
 
     const left = leftResult.value;
@@ -169,7 +226,7 @@ const evaluateOperator = (
     if (operator === "and" && !isTruthy(left)) return success(FALSE_VALUE);
     if (operator === "or" && isTruthy(left)) return success(TRUE_VALUE);
 
-    const rightResult = evaluate(operands[1]!, context, types, operators, functions);
+    const rightResult = evaluate(operands[1]!, context, types, operators, functions, conversions);
     if (!rightResult.ok) return rightResult;
 
     const right = rightResult.value;
@@ -193,10 +250,10 @@ const evaluateOperator = (
     return definition.execute(operator, [left, right]);
   }
 
-  const leftResult = evaluate(operands[0]!, context, types, operators, functions);
+  const leftResult = evaluate(operands[0]!, context, types, operators, functions, conversions);
   if (!leftResult.ok) return leftResult;
 
-  const rightResult = evaluate(operands[1]!, context, types, operators, functions);
+  const rightResult = evaluate(operands[1]!, context, types, operators, functions, conversions);
   if (!rightResult.ok) return rightResult;
 
   const definition = operators.lookup(operator, [leftResult.value.type, rightResult.value.type]);
@@ -219,6 +276,7 @@ const evaluateFunction = (
   types: TypeRegistry,
   operators: OperatorRegistry,
   functions: FunctionRegistry,
+  conversions: ConversionRegistry,
 ): Result<Value> => {
   const definition = functions.lookup(expression.name);
   if (!definition) {
@@ -237,7 +295,7 @@ const evaluateFunction = (
       evaluatedParams.push(param);
       hasLambda = true;
     } else {
-      const result = evaluate(param, context, types, operators, functions);
+      const result = evaluate(param, context, types, operators, functions, conversions);
       if (!result.ok) return result;
       evaluatedParams.push(result.value);
     }
@@ -246,7 +304,7 @@ const evaluateFunction = (
   const evaluateLambda = hasLambda
     ? (lambda: LambdaNode, bindings: Record<string, Value>): Result<Value> => {
         const childContext = context.withScope(bindings);
-        return evaluate(lambda.body, childContext, types, operators, functions);
+        return evaluate(lambda.body, childContext, types, operators, functions, conversions);
       }
     : () => failure({ category: "structure", message: "lambda가 없습니다", node: expression });
 

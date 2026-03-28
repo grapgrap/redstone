@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import type { Expression } from "../ast";
-import type { Value } from "../type-system/values";
-import {
-  createTypeRegistry,
-  createOperatorRegistry,
-  createFunctionRegistry,
-  createConversionRegistry,
-} from "../registry";
+import type { Expression } from "../ast/model";
+import type { Value } from "../type-system/model";
+import { createTypeRegistry } from "../type-system/registry";
+import { createOperatorRegistry } from "../operator/registry";
+import { createFunctionRegistry } from "../function/registry";
+import { createConversionRegistry } from "../conversion/registry";
 import { registerBuiltins } from "../builtins";
-import { createContext } from "../evaluator/context";
+import { createContext } from "../context/context";
 import { evaluate } from "../evaluator/evaluator";
 
 const types = createTypeRegistry();
@@ -21,15 +19,15 @@ beforeAll(() => {
 });
 
 const run = (expression: Expression, context: Record<string, unknown> = {}): Value => {
-  const ctx = createContext(context);
-  const result = evaluate(expression, ctx, types, operators, functions);
+  const ctx = createContext(context, types);
+  const result = evaluate(expression, ctx, types, operators, functions, conversions);
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
 };
 
 const runFailure = (expression: Expression, context: Record<string, unknown> = {}): string => {
-  const ctx = createContext(context);
-  const result = evaluate(expression, ctx, types, operators, functions);
+  const ctx = createContext(context, types);
+  const result = evaluate(expression, ctx, types, operators, functions, conversions);
   if (result.ok) throw new Error("Expected failure but got success");
   return result.error.message;
 };
@@ -45,8 +43,37 @@ describe("리터럴", () => {
     expect(run({ type: "string", value: "hello" })).toEqual({ type: "string", value: "hello" });
   });
 
+  it("boolean", () => {
+    expect(run({ type: "boolean", value: true })).toEqual({ type: "boolean", value: true });
+    expect(run({ type: "boolean", value: false })).toEqual({ type: "boolean", value: false });
+  });
+
   it("null", () => {
     expect(run({ type: "null" } as Expression)).toEqual({ type: "null" });
+  });
+
+  it("datetime", () => {
+    const expr: Expression = { type: "datetime", value: "2026-03-28T12:00:00Z" };
+    expect(run(expr)).toEqual({ type: "datetime", value: "2026-03-28T12:00:00Z" });
+  });
+
+  it("date", () => {
+    const expr: Expression = {
+      type: "date",
+      value: { date: "2026-03-28", timezone: "Asia/Seoul" },
+    };
+    expect(run(expr)).toEqual({
+      type: "date",
+      value: { date: "2026-03-28", timezone: "Asia/Seoul" },
+    });
+  });
+
+  it("time", () => {
+    const expr: Expression = { type: "time", value: { time: "14:30:00", timezone: "Asia/Seoul" } };
+    expect(run(expr)).toEqual({
+      type: "time",
+      value: { time: "14:30:00", timezone: "Asia/Seoul" },
+    });
   });
 
   it("currency", () => {
@@ -112,6 +139,42 @@ describe("context 참조", () => {
     expect(run(expr, { items: [10, 20, 30] })).toEqual({ type: "number", value: 10 });
   });
 
+  it("배열 범위 초과 인덱스 → null", () => {
+    const expr: Expression = {
+      type: "index",
+      object: { type: "identifier", name: "items" },
+      index: { type: "number", value: 99 },
+    };
+    expect(run(expr, { items: [10, 20] })).toEqual({ type: "null" });
+  });
+
+  it("null 배열 인덱스 → null 전파", () => {
+    const expr: Expression = {
+      type: "index",
+      object: { type: "identifier", name: "missing" },
+      index: { type: "number", value: 0 },
+    };
+    expect(run(expr, {})).toEqual({ type: "null" });
+  });
+
+  it("비배열 인덱스 접근 → failure", () => {
+    const expr: Expression = {
+      type: "index",
+      object: { type: "identifier", name: "name" },
+      index: { type: "number", value: 0 },
+    };
+    expect(runFailure(expr, { name: "Kim" })).toContain("배열");
+  });
+
+  it("비숫자 인덱스 → failure", () => {
+    const expr: Expression = {
+      type: "index",
+      object: { type: "identifier", name: "items" },
+      index: { type: "string", value: "abc" },
+    };
+    expect(runFailure(expr, { items: [1, 2] })).toContain("숫자");
+  });
+
   it("구조체 필드 접근: currency.amount", () => {
     const expr: Expression = {
       type: "access",
@@ -120,11 +183,124 @@ describe("context 참조", () => {
     };
     expect(run(expr)).toEqual({ type: "number", value: 1500 });
   });
+
+  it("구조체 필드 접근: currency.code", () => {
+    const expr: Expression = {
+      type: "access",
+      object: { type: "currency", value: { amount: 1500, code: "KRW" } },
+      property: "code",
+    };
+    expect(run(expr)).toEqual({ type: "string", value: "KRW" });
+  });
+
+  it("구조체 필드 접근: date.date, date.timezone", () => {
+    const dateExpr: Expression = {
+      type: "date",
+      value: { date: "2026-03-28", timezone: "Asia/Seoul" },
+    };
+    expect(run({ type: "access", object: dateExpr, property: "date" })).toEqual({
+      type: "string",
+      value: "2026-03-28",
+    });
+    expect(run({ type: "access", object: dateExpr, property: "timezone" })).toEqual({
+      type: "string",
+      value: "Asia/Seoul",
+    });
+  });
+
+  it("구조체 필드 접근: time.time, time.timezone", () => {
+    const timeExpr: Expression = { type: "time", value: { time: "14:30:00", timezone: "UTC" } };
+    expect(run({ type: "access", object: timeExpr, property: "time" })).toEqual({
+      type: "string",
+      value: "14:30:00",
+    });
+    expect(run({ type: "access", object: timeExpr, property: "timezone" })).toEqual({
+      type: "string",
+      value: "UTC",
+    });
+  });
+
+  it("context에서 boolean 값 참조", () => {
+    expect(run({ type: "identifier", name: "active" }, { active: true })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("context에서 null 값 참조", () => {
+    expect(run({ type: "identifier", name: "value" }, { value: null })).toEqual({ type: "null" });
+  });
+
+  it("context에서 배열 값 참조", () => {
+    const result = run({ type: "identifier", name: "items" }, { items: [1, "two", true] });
+    expect(result).toEqual({
+      type: "array",
+      items: [
+        { type: "number", value: 1 },
+        { type: "string", value: "two" },
+        { type: "boolean", value: true },
+      ],
+    });
+  });
+
+  it("context에서 currency 구조체 인식", () => {
+    expect(
+      run({ type: "identifier", name: "price" }, { price: { amount: 1000, code: "KRW" } }),
+    ).toEqual({ type: "currency", value: { amount: 1000, code: "KRW" } });
+  });
+
+  it("context에서 date 구조체 인식", () => {
+    expect(
+      run({ type: "identifier", name: "d" }, { d: { date: "2026-03-28", timezone: "Asia/Seoul" } }),
+    ).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "Asia/Seoul" } });
+  });
+
+  it("context에서 time 구조체 인식", () => {
+    expect(
+      run({ type: "identifier", name: "t" }, { t: { time: "14:30:00", timezone: "UTC" } }),
+    ).toEqual({ type: "time", value: { time: "14:30:00", timezone: "UTC" } });
+  });
+
+  it("중첩 객체 안 구조체 인식: user.balance → currency", () => {
+    const expr: Expression = {
+      type: "access",
+      object: { type: "identifier", name: "user" },
+      property: "balance",
+    };
+    expect(run(expr, { user: { balance: { amount: 5000, code: "KRW" } } })).toEqual({
+      type: "currency",
+      value: { amount: 5000, code: "KRW" },
+    });
+  });
+
+  it("배열 안 구조체 인식: prices[0] → currency", () => {
+    const expr: Expression = {
+      type: "index",
+      object: { type: "identifier", name: "prices" },
+      index: { type: "number", value: 0 },
+    };
+    expect(
+      run(expr, {
+        prices: [
+          { amount: 1000, code: "KRW" },
+          { amount: 2000, code: "USD" },
+        ],
+      }),
+    ).toEqual({ type: "currency", value: { amount: 1000, code: "KRW" } });
+  });
+
+  it("필드 수가 다르면 구조체로 매칭하지 않음", () => {
+    const result = run(
+      { type: "identifier", name: "data" },
+      { data: { amount: 1000, code: "KRW", extra: "field" } },
+    );
+    expect(result.type).toBe("object");
+  });
 });
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-describe("산술 + 비교", () => {
+describe("산술 연산", () => {
   it("1 + 2 = 3", () => {
     const expr: Expression = {
       type: "operator",
@@ -135,6 +311,18 @@ describe("산술 + 비교", () => {
       ],
     };
     expect(run(expr)).toEqual({ type: "number", value: 3 });
+  });
+
+  it("10 - 3 = 7", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "-",
+      operands: [
+        { type: "number", value: 10 },
+        { type: "number", value: 3 },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "number", value: 7 });
   });
 
   it("price * quantity (context 참조)", () => {
@@ -149,16 +337,30 @@ describe("산술 + 비교", () => {
     expect(run(expr, { price: 100, quantity: 5 })).toEqual({ type: "number", value: 500 });
   });
 
-  it("total > 10000", () => {
+  it("10 / 3 (소수점)", () => {
     const expr: Expression = {
       type: "operator",
-      operator: ">",
+      operator: "/",
       operands: [
-        { type: "identifier", name: "total" },
-        { type: "number", value: 10000 },
+        { type: "number", value: 10 },
+        { type: "number", value: 3 },
       ],
     };
-    expect(run(expr, { total: 15000 })).toEqual({ type: "boolean", value: true });
+    const result = run(expr);
+    expect(result.type).toBe("number");
+    expect((result as { value: number }).value).toBeCloseTo(3.333, 2);
+  });
+
+  it("10 % 3 = 1", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "%",
+      operands: [
+        { type: "number", value: 10 },
+        { type: "number", value: 3 },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "number", value: 1 });
   });
 
   it("0으로 나누기 → failure", () => {
@@ -173,30 +375,78 @@ describe("산술 + 비교", () => {
     expect(runFailure(expr)).toContain("0");
   });
 
-  it("동종 통화 덧셈", () => {
+  it("0으로 모듈로 → failure", () => {
     const expr: Expression = {
       type: "operator",
-      operator: "+",
+      operator: "%",
       operands: [
-        { type: "currency", value: { amount: 1000, code: "KRW" } },
-        { type: "currency", value: { amount: 2000, code: "KRW" } },
+        { type: "number", value: 10 },
+        { type: "number", value: 0 },
       ],
     };
-    expect(run(expr)).toEqual({ type: "currency", value: { amount: 3000, code: "KRW" } });
+    expect(runFailure(expr)).toContain("0");
   });
+});
 
-  it("이종 통화 연산 → failure", () => {
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("비교 연산", () => {
+  it("total > 10000", () => {
     const expr: Expression = {
       type: "operator",
-      operator: "+",
+      operator: ">",
       operands: [
-        { type: "currency", value: { amount: 1000, code: "KRW" } },
-        { type: "currency", value: { amount: 10, code: "USD" } },
+        { type: "identifier", name: "total" },
+        { type: "number", value: 10000 },
       ],
     };
-    expect(runFailure(expr)).toContain("이종");
+    expect(run(expr, { total: 15000 })).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { total: 5000 })).toEqual({ type: "boolean", value: false });
   });
 
+  it("age < 18", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<",
+      operands: [
+        { type: "identifier", name: "age" },
+        { type: "number", value: 18 },
+      ],
+    };
+    expect(run(expr, { age: 15 })).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { age: 25 })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("score >= 80", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">=",
+      operands: [
+        { type: "identifier", name: "score" },
+        { type: "number", value: 80 },
+      ],
+    };
+    expect(run(expr, { score: 80 })).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { score: 79 })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("count <= 5", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<=",
+      operands: [
+        { type: "identifier", name: "count" },
+        { type: "number", value: 5 },
+      ],
+    };
+    expect(run(expr, { count: 5 })).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { count: 6 })).toEqual({ type: "boolean", value: false });
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("동등성 비교", () => {
   it("문자열 동등 비교", () => {
     const expr: Expression = {
       type: "operator",
@@ -208,6 +458,134 @@ describe("산술 + 비교", () => {
     };
     expect(run(expr, { status: "active" })).toEqual({ type: "boolean", value: true });
     expect(run(expr, { status: "inactive" })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("숫자 부등 비교", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "!=",
+      operands: [
+        { type: "number", value: 1 },
+        { type: "number", value: 2 },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("boolean 동등 비교", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "==",
+      operands: [
+        { type: "boolean", value: true },
+        { type: "boolean", value: true },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("null 동등 비교", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "==",
+      operands: [{ type: "null" } as Expression, { type: "null" } as Expression],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("datetime 동등 비교", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "==",
+      operands: [
+        { type: "datetime", value: "2026-03-28T12:00:00Z" },
+        { type: "datetime", value: "2026-03-28T12:00:00Z" },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("date 동등 비교", () => {
+    const a: Expression = { type: "date", value: { date: "2026-03-28", timezone: "Asia/Seoul" } };
+    const b: Expression = { type: "date", value: { date: "2026-03-28", timezone: "Asia/Seoul" } };
+    expect(run({ type: "operator", operator: "==", operands: [a, b] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("date 부등 비교 (다른 timezone)", () => {
+    const a: Expression = { type: "date", value: { date: "2026-03-28", timezone: "Asia/Seoul" } };
+    const b: Expression = { type: "date", value: { date: "2026-03-28", timezone: "UTC" } };
+    expect(run({ type: "operator", operator: "!=", operands: [a, b] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("time 동등 비교", () => {
+    const a: Expression = { type: "time", value: { time: "14:30:00", timezone: "UTC" } };
+    const b: Expression = { type: "time", value: { time: "14:30:00", timezone: "UTC" } };
+    expect(run({ type: "operator", operator: "==", operands: [a, b] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("currency 동등 비교", () => {
+    const a: Expression = { type: "currency", value: { amount: 1000, code: "KRW" } };
+    const b: Expression = { type: "currency", value: { amount: 1000, code: "KRW" } };
+    expect(run({ type: "operator", operator: "==", operands: [a, b] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("currency 부등 비교 (다른 금액)", () => {
+    const a: Expression = { type: "currency", value: { amount: 1000, code: "KRW" } };
+    const b: Expression = { type: "currency", value: { amount: 2000, code: "KRW" } };
+    expect(run({ type: "operator", operator: "!=", operands: [a, b] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("배열 동등 비교", () => {
+    const items = [
+      { type: "number" as const, value: 1 },
+      { type: "number" as const, value: 2 },
+    ];
+    const a: Expression = { type: "identifier", name: "a" };
+    const b: Expression = { type: "identifier", name: "b" };
+    expect(
+      run({ type: "operator", operator: "==", operands: [a, b] }, { a: [1, 2], b: [1, 2] }),
+    ).toEqual({ type: "boolean", value: true });
+    expect(
+      run({ type: "operator", operator: "==", operands: [a, b] }, { a: [1, 2], b: [1, 3] }),
+    ).toEqual({ type: "boolean", value: false });
+  });
+
+  it("객체 동등 비교", () => {
+    const a: Expression = { type: "identifier", name: "a" };
+    const b: Expression = { type: "identifier", name: "b" };
+    expect(
+      run({ type: "operator", operator: "==", operands: [a, b] }, { a: { x: 1 }, b: { x: 1 } }),
+    ).toEqual({ type: "boolean", value: true });
+    expect(
+      run({ type: "operator", operator: "==", operands: [a, b] }, { a: { x: 1 }, b: { x: 2 } }),
+    ).toEqual({ type: "boolean", value: false });
+  });
+
+  it("이종 타입 동등 비교 → failure", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "==",
+      operands: [
+        { type: "number", value: 1 },
+        { type: "string", value: "1" },
+      ],
+    };
+    expect(runFailure(expr)).toContain("==");
   });
 });
 
@@ -226,7 +604,31 @@ describe("논리 연산 + null 처리", () => {
     expect(run(expr)).toEqual({ type: "boolean", value: true });
   });
 
-  it("단축 평가: false and (에러) → false (우항 평가 안 함)", () => {
+  it("true and false → false", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        { type: "boolean", value: true },
+        { type: "boolean", value: false },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("false or true → true", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "or",
+      operands: [
+        { type: "boolean", value: false },
+        { type: "boolean", value: true },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("단축 평가: false and (에러) → false", () => {
     const expr: Expression = {
       type: "operator",
       operator: "and",
@@ -242,7 +644,6 @@ describe("논리 연산 + null 처리", () => {
         },
       ],
     };
-    // 단축 평가로 우항의 0 나누기가 실행되지 않아야 한다
     expect(run(expr)).toEqual({ type: "boolean", value: false });
   });
 
@@ -265,6 +666,24 @@ describe("논리 연산 + null 처리", () => {
     expect(run(expr)).toEqual({ type: "boolean", value: true });
   });
 
+  it("not(true) → false", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "not",
+      operands: [{ type: "boolean", value: true }],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("not(false) → true", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "not",
+      operands: [{ type: "boolean", value: false }],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
   it("not(null) → true", () => {
     const expr: Expression = {
       type: "operator",
@@ -274,13 +693,286 @@ describe("논리 연산 + null 처리", () => {
     expect(run(expr)).toEqual({ type: "boolean", value: true });
   });
 
-  it("null and true → false (null은 falsy)", () => {
+  it("null and true → false", () => {
     const expr: Expression = {
       type: "operator",
       operator: "and",
       operands: [{ type: "null" } as Expression, { type: "boolean", value: true }],
     };
     expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("null or false → false", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "or",
+      operands: [{ type: "null" } as Expression, { type: "boolean", value: false }],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("null or true → true", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "or",
+      operands: [{ type: "null" } as Expression, { type: "boolean", value: true }],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("not(string) → failure", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "not",
+      operands: [{ type: "string", value: "hello" }],
+    };
+    expect(runFailure(expr)).toContain("boolean");
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("통화 연산", () => {
+  const krw1000: Expression = { type: "currency", value: { amount: 1000, code: "KRW" } };
+  const krw2000: Expression = { type: "currency", value: { amount: 2000, code: "KRW" } };
+  const usd10: Expression = { type: "currency", value: { amount: 10, code: "USD" } };
+
+  it("동종 통화 덧셈", () => {
+    expect(run({ type: "operator", operator: "+", operands: [krw1000, krw2000] })).toEqual({
+      type: "currency",
+      value: { amount: 3000, code: "KRW" },
+    });
+  });
+
+  it("동종 통화 뺄셈", () => {
+    expect(run({ type: "operator", operator: "-", operands: [krw2000, krw1000] })).toEqual({
+      type: "currency",
+      value: { amount: 1000, code: "KRW" },
+    });
+  });
+
+  it("통화 / 통화 → 비율 (number)", () => {
+    expect(run({ type: "operator", operator: "/", operands: [krw2000, krw1000] })).toEqual({
+      type: "number",
+      value: 2,
+    });
+  });
+
+  it("통화 % 통화 → 나머지 (currency)", () => {
+    const krw1500: Expression = { type: "currency", value: { amount: 1500, code: "KRW" } };
+    expect(run({ type: "operator", operator: "%", operands: [krw1500, krw1000] })).toEqual({
+      type: "currency",
+      value: { amount: 500, code: "KRW" },
+    });
+  });
+
+  it("이종 통화 연산 → failure", () => {
+    expect(runFailure({ type: "operator", operator: "+", operands: [krw1000, usd10] })).toContain(
+      "이종",
+    );
+  });
+
+  it("통화 * 숫자 → 스케일링", () => {
+    expect(
+      run({ type: "operator", operator: "*", operands: [krw1000, { type: "number", value: 3 }] }),
+    ).toEqual({ type: "currency", value: { amount: 3000, code: "KRW" } });
+  });
+
+  it("숫자 * 통화 → 스케일링 (교환법칙)", () => {
+    expect(
+      run({ type: "operator", operator: "*", operands: [{ type: "number", value: 3 }, krw1000] }),
+    ).toEqual({ type: "currency", value: { amount: 3000, code: "KRW" } });
+  });
+
+  it("통화 / 숫자 → 분할", () => {
+    expect(
+      run({ type: "operator", operator: "/", operands: [krw2000, { type: "number", value: 4 }] }),
+    ).toEqual({ type: "currency", value: { amount: 500, code: "KRW" } });
+  });
+
+  it("통화 / 0 → failure", () => {
+    expect(
+      runFailure({
+        type: "operator",
+        operator: "/",
+        operands: [krw1000, { type: "number", value: 0 }],
+      }),
+    ).toContain("0");
+  });
+
+  it("통화 비교: >", () => {
+    expect(run({ type: "operator", operator: ">", operands: [krw2000, krw1000] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("통화 비교: <=", () => {
+    expect(run({ type: "operator", operator: "<=", operands: [krw1000, krw1000] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("이종 통화 비교 → failure", () => {
+    expect(runFailure({ type: "operator", operator: ">", operands: [krw1000, usd10] })).toContain(
+      "이종",
+    );
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("contains 연산자", () => {
+  it("string contains 부분문자열 → true", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "string", value: "hello world" },
+        { type: "string", value: "world" },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("string contains 미존재 → false", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "string", value: "hello" },
+        { type: "string", value: "xyz" },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("string contains 빈 문자열 → true", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "string", value: "hello" },
+        { type: "string", value: "" },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("array contains 원소 → true", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "identifier", name: "items" },
+        { type: "number", value: 20 },
+      ],
+    };
+    expect(run(expr, { items: [10, 20, 30] })).toEqual({ type: "boolean", value: true });
+  });
+
+  it("array contains 미존재 원소 → false", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "identifier", name: "items" },
+        { type: "number", value: 99 },
+      ],
+    };
+    expect(run(expr, { items: [10, 20, 30] })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("array contains 문자열 원소", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "identifier", name: "tags" },
+        { type: "string", value: "vip" },
+      ],
+    };
+    expect(run(expr, { tags: ["normal", "vip", "gold"] })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+  });
+
+  it("array contains 빈 배열 → false", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "identifier", name: "items" },
+        { type: "number", value: 1 },
+      ],
+    };
+    expect(run(expr, { items: [] })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("number contains → failure", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "number", value: 42 },
+        { type: "number", value: 4 },
+      ],
+    };
+    expect(runFailure(expr)).toContain("contains");
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("명시적 형변환", () => {
+  it("toNumber: 문자열 → 숫자", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "toNumber",
+      params: [{ type: "string", value: "42" }],
+    };
+    expect(run(expr)).toEqual({ type: "number", value: 42 });
+  });
+
+  it("toNumber: 소수점 문자열", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "toNumber",
+      params: [{ type: "string", value: "3.14" }],
+    };
+    expect(run(expr)).toEqual({ type: "number", value: 3.14 });
+  });
+
+  it("toNumber: 변환 불가 → failure", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "toNumber",
+      params: [{ type: "string", value: "abc" }],
+    };
+    expect(runFailure(expr)).toContain("변환");
+  });
+
+  it("toString: 숫자 → 문자열", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "toString",
+      params: [{ type: "number", value: 42 }],
+    };
+    expect(run(expr)).toEqual({ type: "string", value: "42" });
+  });
+
+  it("형변환 후 연산: toNumber(str) + 1", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "+",
+      operands: [
+        { type: "function", name: "toNumber", params: [{ type: "string", value: "10" }] },
+        { type: "number", value: 1 },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "number", value: 11 });
   });
 });
 
@@ -317,6 +1009,15 @@ describe("함수", () => {
     expect(run(expr, { numbers: [10, 20, 30] })).toEqual({ type: "number", value: 60 });
   });
 
+  it("sum: 빈 배열 → 0", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "sum",
+      params: [{ type: "identifier", name: "numbers" }],
+    };
+    expect(run(expr, { numbers: [] })).toEqual({ type: "number", value: 0 });
+  });
+
   it("filter: 조건 충족 항목만", () => {
     const expr: Expression = {
       type: "function",
@@ -345,6 +1046,18 @@ describe("함수", () => {
         { type: "number", value: 20 },
       ],
     });
+  });
+
+  it("filter: 빈 배열 → 빈 배열", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "filter",
+      params: [
+        { type: "identifier", name: "items" },
+        { type: "lambda", params: ["item"], body: { type: "boolean", value: true } },
+      ],
+    };
+    expect(run(expr, { items: [] })).toEqual({ type: "array", items: [] });
   });
 
   it("map: 각 항목 변환", () => {
@@ -378,9 +1091,179 @@ describe("함수", () => {
     });
   });
 
+  it("map: 빈 배열 → 빈 배열", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "map",
+      params: [
+        { type: "identifier", name: "items" },
+        { type: "lambda", params: ["item"], body: { type: "identifier", name: "item" } },
+      ],
+    };
+    expect(run(expr, { items: [] })).toEqual({ type: "array", items: [] });
+  });
+
+  it("any: 하나라도 충족 → true", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "any",
+      params: [
+        { type: "identifier", name: "items" },
+        {
+          type: "lambda",
+          params: ["i"],
+          body: {
+            type: "operator",
+            operator: ">",
+            operands: [
+              { type: "identifier", name: "i" },
+              { type: "number", value: 10 },
+            ],
+          },
+        },
+      ],
+    };
+    expect(run(expr, { items: [1, 2, 20] })).toEqual({ type: "boolean", value: true });
+  });
+
+  it("any: 빈 배열 → false", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "any",
+      params: [
+        { type: "identifier", name: "items" },
+        { type: "lambda", params: ["i"], body: { type: "boolean", value: true } },
+      ],
+    };
+    expect(run(expr, { items: [] })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("every: 모두 충족 → true", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "every",
+      params: [
+        { type: "identifier", name: "items" },
+        {
+          type: "lambda",
+          params: ["i"],
+          body: {
+            type: "operator",
+            operator: ">",
+            operands: [
+              { type: "identifier", name: "i" },
+              { type: "number", value: 0 },
+            ],
+          },
+        },
+      ],
+    };
+    expect(run(expr, { items: [1, 2, 3] })).toEqual({ type: "boolean", value: true });
+  });
+
+  it("every: 빈 배열 → true (vacuous truth)", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "every",
+      params: [
+        { type: "identifier", name: "items" },
+        { type: "lambda", params: ["i"], body: { type: "boolean", value: false } },
+      ],
+    };
+    expect(run(expr, { items: [] })).toEqual({ type: "boolean", value: true });
+  });
+
   it("미등록 함수 → failure", () => {
     const expr: Expression = { type: "function", name: "unknown", params: [] };
     expect(runFailure(expr)).toContain("unknown");
+  });
+
+  it("lambda 단독 평가 → failure", () => {
+    const expr: Expression = {
+      type: "lambda",
+      params: ["x"],
+      body: { type: "identifier", name: "x" },
+    };
+    expect(runFailure(expr)).toContain("lambda");
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("lambda 스코프", () => {
+  it("lambda가 외부 context 변수 참조", () => {
+    // filter(items, item => item > threshold)
+    const expr: Expression = {
+      type: "function",
+      name: "filter",
+      params: [
+        { type: "identifier", name: "items" },
+        {
+          type: "lambda",
+          params: ["item"],
+          body: {
+            type: "operator",
+            operator: ">",
+            operands: [
+              { type: "identifier", name: "item" },
+              { type: "identifier", name: "threshold" },
+            ],
+          },
+        },
+      ],
+    };
+    expect(run(expr, { items: [5, 15, 8, 20], threshold: 10 })).toEqual({
+      type: "array",
+      items: [
+        { type: "number", value: 15 },
+        { type: "number", value: 20 },
+      ],
+    });
+  });
+
+  it("중첩 lambda: map(filter(...))", () => {
+    // map(filter(items, i => i.active), i => i.name)
+    const expr: Expression = {
+      type: "function",
+      name: "map",
+      params: [
+        {
+          type: "function",
+          name: "filter",
+          params: [
+            { type: "identifier", name: "items" },
+            {
+              type: "lambda",
+              params: ["i"],
+              body: {
+                type: "access",
+                object: { type: "identifier", name: "i" },
+                property: "active",
+              },
+            },
+          ],
+        },
+        {
+          type: "lambda",
+          params: ["i"],
+          body: { type: "access", object: { type: "identifier", name: "i" }, property: "name" },
+        },
+      ],
+    };
+    const result = run(expr, {
+      items: [
+        { name: "A", active: true },
+        { name: "B", active: false },
+        { name: "C", active: true },
+      ],
+    });
+    expect(result).toEqual({
+      type: "array",
+      items: [
+        { type: "string", value: "A" },
+        { type: "string", value: "C" },
+      ],
+    });
   });
 });
 
@@ -398,7 +1281,6 @@ describe("복합 비즈니스 규칙", () => {
   };
 
   it("price * quantity > threshold and isVip", () => {
-    // (price * quantity > threshold) and isVip
     const expr: Expression = {
       type: "operator",
       operator: "and",
@@ -418,11 +1300,7 @@ describe("복합 비즈니스 규칙", () => {
             { type: "identifier", name: "threshold" },
           ],
         },
-        {
-          type: "access",
-          object: { type: "identifier", name: "user" },
-          property: "vip",
-        },
+        { type: "access", object: { type: "identifier", name: "user" }, property: "vip" },
       ],
     };
     expect(run(expr, { ...businessContext, price: 200, quantity: 100 })).toEqual({
@@ -436,7 +1314,6 @@ describe("복합 비즈니스 규칙", () => {
   });
 
   it("sum(map(filter(orders, o => o.active), o => o.amount))", () => {
-    // 활성 주문의 금액 합계
     const expr: Expression = {
       type: "function",
       name: "sum",
@@ -474,7 +1351,6 @@ describe("복합 비즈니스 규칙", () => {
         },
       ],
     };
-    // active orders: 15000 + 20000 = 35000
     expect(run(expr, businessContext)).toEqual({ type: "number", value: 35000 });
   });
 
@@ -502,11 +1378,7 @@ describe("복합 비즈니스 규칙", () => {
             },
           ],
         },
-        {
-          type: "access",
-          object: { type: "identifier", name: "user" },
-          property: "vip",
-        },
+        { type: "access", object: { type: "identifier", name: "user" }, property: "vip" },
       ],
     };
     expect(run(expr, businessContext)).toEqual({ type: "boolean", value: true });
@@ -534,6 +1406,93 @@ describe("복합 비즈니스 규칙", () => {
     };
     expect(run(expr, businessContext)).toEqual({ type: "boolean", value: false });
   });
+
+  it("통화 스케일링: unitPrice * quantity (context → currency * number)", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "*",
+      operands: [
+        { type: "identifier", name: "unitPrice" },
+        { type: "identifier", name: "quantity" },
+      ],
+    };
+    expect(run(expr, { unitPrice: { amount: 5000, code: "KRW" }, quantity: 3 })).toEqual({
+      type: "currency",
+      value: { amount: 15000, code: "KRW" },
+    });
+  });
+
+  it("할인 적용: price - price * rate (context → 통화 스케일 + 뺄셈)", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "-",
+      operands: [
+        { type: "identifier", name: "price" },
+        {
+          type: "operator",
+          operator: "*",
+          operands: [
+            { type: "identifier", name: "price" },
+            { type: "identifier", name: "rate" },
+          ],
+        },
+      ],
+    };
+    expect(run(expr, { price: { amount: 10000, code: "KRW" }, rate: 0.1 })).toEqual({
+      type: "currency",
+      value: { amount: 9000, code: "KRW" },
+    });
+  });
+
+  it("tags contains 'vip' and score > 80", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        {
+          type: "operator",
+          operator: "contains",
+          operands: [
+            { type: "identifier", name: "tags" },
+            { type: "string", value: "vip" },
+          ],
+        },
+        {
+          type: "operator",
+          operator: ">",
+          operands: [
+            { type: "identifier", name: "score" },
+            { type: "number", value: 80 },
+          ],
+        },
+      ],
+    };
+    expect(run(expr, { tags: ["normal", "vip"], score: 90 })).toEqual({
+      type: "boolean",
+      value: true,
+    });
+    expect(run(expr, { tags: ["normal"], score: 90 })).toEqual({ type: "boolean", value: false });
+  });
+
+  it("coalesce(user.age, 0) > 18 — optional 안전 처리", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        {
+          type: "function",
+          name: "coalesce",
+          params: [
+            { type: "access", object: { type: "identifier", name: "user" }, property: "age" },
+            { type: "number", value: 0 },
+          ],
+        },
+        { type: "number", value: 18 },
+      ],
+    };
+    expect(run(expr, { user: { age: 25 } })).toEqual({ type: "boolean", value: true });
+    expect(run(expr, { user: {} })).toEqual({ type: "boolean", value: false });
+  });
 });
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -554,7 +1513,6 @@ describe("복합 비교 + 논리 연산", () => {
   };
 
   it("(age >= 18 and age < 65) and (score > 80 or isVip)", () => {
-    // (age >= 18 and age < 65) and (score > 80 or isVip)
     const expr: Expression = {
       type: "operator",
       operator: "and",
@@ -630,7 +1588,7 @@ describe("복합 비교 + 논리 연산", () => {
     expect(run(expr, { ...ctx, hasCoupon: true })).toEqual({ type: "boolean", value: false });
   });
 
-  it("(a == b) != (c == d) — 이중 비교의 논리 부정", () => {
+  it("(a == b) != (c == d)", () => {
     const expr: Expression = {
       type: "operator",
       operator: "!=",
@@ -653,7 +1611,6 @@ describe("복합 비교 + 논리 연산", () => {
         },
       ],
     };
-    // (1 == 1) = true, (2 == 3) = false, true != false = true
     expect(run(expr)).toEqual({ type: "boolean", value: true });
   });
 
@@ -680,12 +1637,10 @@ describe("복합 비교 + 논리 연산", () => {
         },
       ],
     };
-    // 외부 and의 좌항이 false → 전체 단축, 내부의 0 나누기 실행되지 않음
     expect(run(expr)).toEqual({ type: "boolean", value: false });
   });
 
   it("any(items, i => i.price * i.quantity > 200) and not(every(items, i => i.taxable))", () => {
-    // 200 초과 항목이 있고, 모든 항목이 taxable은 아닌 경우
     const expr: Expression = {
       type: "operator",
       operator: "and",
@@ -748,12 +1703,10 @@ describe("복합 비교 + 논리 연산", () => {
         },
       ],
     };
-    // items: 100*3=300>200 ✓, not(every taxable) = not(false) = true → true and true = true
     expect(run(expr, ctx)).toEqual({ type: "boolean", value: true });
   });
 
   it("3단 논리 중첩: (A or B) and (C or D) and (E or F)", () => {
-    // ((A or B) and (C or D)) and (E or F)
     const expr: Expression = {
       type: "operator",
       operator: "and",

@@ -1,48 +1,14 @@
-import type { Expression } from "../ast";
-import { isScalarLiteral } from "../ast";
+import type { Expression } from "../ast/model";
+import { isScalarLiteral } from "../ast/guards";
 import type { TypeExpression } from "../type-system/type-expression";
-import type { ContextSchema, SchemaField } from "../schema";
-import type { TypeRegistry, OperatorRegistry, FunctionRegistry } from "../registry";
-import type { Diagnostic } from "./diagnostic";
-
-// ─── SchemaField → TypeExpression 변환 ─────────
-
-const schemaFieldToType = (field: SchemaField): TypeExpression => {
-  let base: TypeExpression;
-
-  if (field.type === "array" && "items" in field) {
-    base = { type: "array", typeParameters: [schemaFieldToType(field.items)] };
-  } else if (field.type === "object" && "properties" in field) {
-    const properties: Record<string, TypeExpression> = {};
-    for (const [key, value] of Object.entries(field.properties)) {
-      properties[key] = schemaFieldToType(value);
-    }
-    base = { type: "object", properties };
-  } else {
-    base = { type: field.type };
-  }
-
-  if (field.optional) {
-    return { type: "optional", typeParameters: [base] };
-  }
-  return base;
-};
-
-// ─── optional 유틸리티 ─────────────────────────
-
-const isOptional = (type: TypeExpression): boolean => type.type === "optional";
-
-const unwrapOptional = (type: TypeExpression): TypeExpression => {
-  if (type.type === "optional" && type.typeParameters?.[0]) {
-    return type.typeParameters[0];
-  }
-  return type;
-};
-
-const wrapOptional = (type: TypeExpression): TypeExpression => {
-  if (isOptional(type)) return type;
-  return { type: "optional", typeParameters: [type] };
-};
+import { isOptional, unwrapOptional, wrapOptional } from "../type-system/type-expression";
+import type { ContextSchema } from "../schema/model";
+import { fieldToType, findField } from "../schema/resolve";
+import type { TypeRegistry } from "../type-system/model";
+import type { OperatorRegistry } from "../operator/model";
+import type { FunctionRegistry } from "../function/model";
+import type { ConversionRegistry } from "../conversion/model";
+import type { Diagnostic } from "./model";
 
 // ─── 타입 변수 해소 ────────────────────────────
 
@@ -107,6 +73,7 @@ export const infer = (
   types: TypeRegistry,
   operators: OperatorRegistry,
   functions: FunctionRegistry,
+  conversions: ConversionRegistry,
   diagnostics: Diagnostic[],
   scope?: Record<string, TypeExpression>,
 ): TypeExpression => {
@@ -129,7 +96,7 @@ export const infer = (
       });
       return { type: "unknown" };
     }
-    return schemaFieldToType(field);
+    return fieldToType(field);
   }
 
   // access
@@ -140,14 +107,13 @@ export const infer = (
       types,
       operators,
       functions,
+      conversions,
       diagnostics,
       scope,
     );
     const baseType = isOptional(objectType) ? unwrapOptional(objectType) : objectType;
 
-    // object 타입의 properties에서 조회 (TypeExpression.properties 또는 SchemaField.properties)
     if (baseType.type === "object") {
-      // 먼저 TypeExpression의 properties 확인 (lambda scope에서 해소된 타입)
       if (baseType.properties) {
         const propertyType = baseType.properties[expression.property];
         if (!propertyType) {
@@ -161,8 +127,7 @@ export const infer = (
         return isOptional(objectType) ? wrapOptional(propertyType) : propertyType;
       }
 
-      // SchemaField에서 조회
-      const objectField = findSchemaField(expression.object, schema);
+      const objectField = findField(expression.object, schema);
       if (objectField && "properties" in objectField) {
         const propertyField = objectField.properties[expression.property];
         if (!propertyField) {
@@ -173,12 +138,11 @@ export const infer = (
           });
           return { type: "unknown" };
         }
-        const propertyType = schemaFieldToType(propertyField);
+        const propertyType = fieldToType(propertyField);
         return isOptional(objectType) ? wrapOptional(propertyType) : propertyType;
       }
     }
 
-    // 구조체 타입에서 필드 조회 (TypeRegistry)
     const typeDef = types.lookup(baseType.type);
     if (typeDef?.fields) {
       const fieldType = typeDef.fields[expression.property];
@@ -209,6 +173,7 @@ export const infer = (
       types,
       operators,
       functions,
+      conversions,
       diagnostics,
       scope,
     );
@@ -223,9 +188,9 @@ export const infer = (
       return { type: "unknown" };
     }
 
-    const arrayField = findSchemaField(expression.object, schema);
+    const arrayField = findField(expression.object, schema);
     if (arrayField && "items" in arrayField) {
-      const itemType = schemaFieldToType(arrayField.items);
+      const itemType = fieldToType(arrayField.items);
       return isOptional(objectType) ? wrapOptional(itemType) : itemType;
     }
 
@@ -234,11 +199,67 @@ export const infer = (
 
   // operator
   if (expression.type === "operator") {
+    // contains: string 부분문자열 또는 array 원소 포함
+    if (expression.operator === "contains") {
+      const leftType = infer(
+        expression.operands[0]!,
+        schema,
+        types,
+        operators,
+        functions,
+        conversions,
+        diagnostics,
+        scope,
+      );
+      const rightType = infer(
+        expression.operands[1]!,
+        schema,
+        types,
+        operators,
+        functions,
+        conversions,
+        diagnostics,
+        scope,
+      );
+
+      if (isOptional(leftType)) {
+        diagnostics.push({
+          category: "type",
+          message: "optional 타입에 직접 연산할 수 없습니다. coalesce를 사용하세요",
+          node: expression,
+        });
+        return { type: "unknown" };
+      }
+
+      const baseLeft = leftType;
+
+      if (baseLeft.type === "string") {
+        if (rightType.type !== "string" && rightType.type !== "unknown") {
+          diagnostics.push({
+            category: "type",
+            message: `string contains는 string만 허용하지만 ${rightType.type}입니다`,
+            node: expression,
+          });
+        }
+        return { type: "boolean" };
+      }
+
+      if (baseLeft.type === "array") {
+        return { type: "boolean" };
+      }
+
+      diagnostics.push({
+        category: "type",
+        message: `"contains" 연산자는 string 또는 array에서만 사용할 수 있습니다`,
+        node: expression,
+      });
+      return { type: "unknown" };
+    }
+
     const operandTypes = expression.operands.map((operand) =>
-      infer(operand, schema, types, operators, functions, diagnostics, scope),
+      infer(operand, schema, types, operators, functions, conversions, diagnostics, scope),
     );
 
-    // optional 타입에 직접 연산 시도 → diagnostic
     for (const operandType of operandTypes) {
       if (isOptional(operandType)) {
         diagnostics.push({
@@ -263,8 +284,32 @@ export const infer = (
     return definition.returnType;
   }
 
-  // function
+  // function — 명시적 형변환 우선 조회
   if (expression.type === "function") {
+    const conversionEntry = conversions.lookupByName(expression.name);
+    if (conversionEntry) {
+      if (expression.params[0]) {
+        const argType = infer(
+          expression.params[0],
+          schema,
+          types,
+          operators,
+          functions,
+          conversions,
+          diagnostics,
+          scope,
+        );
+        if (argType.type !== conversionEntry.sourceType && argType.type !== "unknown") {
+          diagnostics.push({
+            category: "type",
+            message: `"${expression.name}" 형변환은 ${conversionEntry.sourceType} 타입을 받지만 ${argType.type}입니다`,
+            node: expression,
+          });
+        }
+      }
+      return { type: conversionEntry.definition.targetType };
+    }
+
     const definition = functions.lookup(expression.name);
     if (!definition) {
       diagnostics.push({
@@ -284,9 +329,7 @@ export const infer = (
 
       if (!paramExpr) continue;
 
-      // lambda 인자
       if (paramExpr.type === "lambda" && sigType.type === "lambda") {
-        // 먼저 이전 인자에서 해소된 bindings로 lambda params 타입 결정
         const lambdaParamTypes: TypeExpression[] = (sigType.parameters ?? []).map((p) =>
           substituteBindings(p, bindings),
         );
@@ -302,13 +345,13 @@ export const infer = (
           types,
           operators,
           functions,
+          conversions,
           diagnostics,
           lambdaScope,
         );
         const expectedReturn = substituteBindings(sigType.returns ?? { type: "unknown" }, bindings);
 
         if (bodyType.type !== expectedReturn.type && expectedReturn.type !== "unknown") {
-          // U 같은 미해소 타입 변수면 바인딩
           if (signature.typeParameters.includes(expectedReturn.type)) {
             bindings.set(expectedReturn.type, bodyType);
           } else {
@@ -322,8 +365,16 @@ export const infer = (
         continue;
       }
 
-      // 일반 인자
-      const actualType = infer(paramExpr, schema, types, operators, functions, diagnostics, scope);
+      const actualType = infer(
+        paramExpr,
+        schema,
+        types,
+        operators,
+        functions,
+        conversions,
+        diagnostics,
+        scope,
+      );
       resolveTypeVariable(sigType, actualType, signature.typeParameters, bindings);
     }
 
@@ -341,31 +392,4 @@ export const infer = (
   }
 
   return { type: "unknown" };
-};
-
-// ─── 내부 헬퍼: schema에서 object/array 필드 찾기 ──
-
-const findSchemaField = (
-  expression: Expression,
-  schema: ContextSchema,
-): SchemaField | undefined => {
-  if (expression.type === "identifier") {
-    return schema.fields[expression.name];
-  }
-  if (expression.type === "access") {
-    const parentField = findSchemaField(expression.object, schema);
-    if (parentField && "properties" in parentField) {
-      return parentField.properties[expression.property];
-    }
-    if (parentField && "items" in parentField) {
-      return parentField.items;
-    }
-  }
-  if (expression.type === "index") {
-    const parentField = findSchemaField(expression.object, schema);
-    if (parentField && "items" in parentField) {
-      return parentField.items;
-    }
-  }
-  return undefined;
 };

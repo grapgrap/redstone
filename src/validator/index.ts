@@ -1,3 +1,3 @@
-export type { Diagnostic } from "./diagnostic";
+export type { Diagnostic } from "./model";
 export { validate } from "./validator";
 export { infer } from "./infer";

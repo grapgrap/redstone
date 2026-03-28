@@ -5,4 +5,5 @@ export type {
   ObjectSchemaField,
   SchemaField,
   ContextSchema,
-} from "./schema";
+} from "./model";
+export { fieldToType, findField } from "./resolve";

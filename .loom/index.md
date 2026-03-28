@@ -31,15 +31,17 @@ TypeScript 기반의 런타임 표현식 라이브러리. JSON-직렬화 가능�
                    ▼               ▼
                validator       evaluator ◀──주입── context
               (diagnostic)    (Result)
-                   │         ┌───┬─┴──────┐
-              ┌────┤         ▼   │        ▼
-              │    │     operator │     function
-              │    │         │   │        │
-              │    │      trait ◀─┘     registry ◀── 공유 의존성
-              │    │         │            │
-              │    │     type-system ◀──── validator (필드 접근 검증)
-              │    │                       │
-              │    └──────── 주입 ─────────┘
+                   │         ┌───┬─┴──────────┐
+              ┌────┤         ▼   │        ▼   ▼
+              │    │     operator │   function conversion
+              │    │         │   │        │       │
+              │    │      trait ◀─┘        │       │
+              │    │         │             │       │
+              │    │     type-system       │       │
+              │    │         ▲             │       │
+              │    │         └─────────────┘       │
+              │    │                               │
+              │    └──────── 주입 ─── validator ◀───┘
               │
               └──────── 검증 ──▶ operator
 
@@ -47,11 +49,15 @@ access/index: ast의 별도 노드 타입. operator(trait 기반)와 분리
               access — object(표현식) + property(문자열). uniform access: context 탐색과 type 필드 접근을 동일하게 처리
               index  — object(표현식) + index(표현식)
 
+conversion: trait의 형변환 계약 구현. 내부 형변환(항상 성공)과 명시적 형변환(이름 기반 호출, 실패 가능)을 포함
+            evaluator와 validator가 형변환 레지스트리를 직접 주입받아 명시적 형변환을 조회
+
 schema: context ──기술──▶ context schema ──주입──▶ validator
         schema는 type을 구성체로 사용한다 (schema → type 단방향 참조)
         type은 schema 없이도 존재한다
         trait: 반환 타입을 포함한다
         validator ──타입 추론──▶ trait (연산자 반환 타입 조회)
                                ▶ function 시그니처 (함수 반환 타입 + 타입 변수 해소)
+                               ▶ conversion (명시적 형변환 타입 추론)
         function 시그니처: typeParameters + parameters + returns. 타입 표현식 3종(타입 참조, 매개변수화, 람다)
 ```

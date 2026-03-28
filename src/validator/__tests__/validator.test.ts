@@ -1,15 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { validate } from "../validator";
 import { infer } from "../infer";
-import type { Expression } from "../../ast";
-import type { ContextSchema } from "../../schema";
-import type { Diagnostic } from "../diagnostic";
-import {
-  createTypeRegistry,
-  createOperatorRegistry,
-  createFunctionRegistry,
-  createConversionRegistry,
-} from "../../registry";
+import type { Expression } from "../../ast/model";
+import type { ContextSchema } from "../../schema/model";
+import type { Diagnostic } from "../model";
+import { createTypeRegistry } from "../../type-system/registry";
+import { createOperatorRegistry } from "../../operator/registry";
+import { createFunctionRegistry } from "../../function/registry";
+import { createConversionRegistry } from "../../conversion/registry";
 import { registerBuiltins } from "../../builtins";
 
 // ─── 공통 셋업 ─────────────────────────────────
@@ -54,27 +52,19 @@ const schema: ContextSchema = {
 describe("구조 검증", () => {
   it("유효한 AST → 빈 diagnostic", () => {
     const expression: Expression = { type: "number", value: 42 };
-    const result = validate(expression, schema, types, operators, functions);
+    const result = validate(expression, schema, types, operators, functions, conversions);
     expect(result).toEqual([]);
   });
 
   it("미등록 함수 → diagnostic", () => {
-    const expression: Expression = {
-      type: "function",
-      name: "unknown",
-      params: [],
-    };
-    const result = validate(expression, schema, types, operators, functions);
+    const expression: Expression = { type: "function", name: "unknown", params: [] };
+    const result = validate(expression, schema, types, operators, functions, conversions);
     expect(result.some((d) => d.category === "reference")).toBe(true);
   });
 
   it("함수 인자 수 불일치 → diagnostic", () => {
-    const expression: Expression = {
-      type: "function",
-      name: "sum",
-      params: [],
-    };
-    const result = validate(expression, schema, types, operators, functions);
+    const expression: Expression = { type: "function", name: "sum", params: [] };
+    const result = validate(expression, schema, types, operators, functions, conversions);
     expect(result.some((d) => d.category === "structure")).toBe(true);
   });
 
@@ -84,7 +74,7 @@ describe("구조 검증", () => {
       operator: "+",
       operands: [{ type: "number", value: 1 }],
     };
-    const result = validate(expression, schema, types, operators, functions);
+    const result = validate(expression, schema, types, operators, functions, conversions);
     expect(result.some((d) => d.category === "structure")).toBe(true);
   });
 });
@@ -97,7 +87,16 @@ describe("타입 추론", () => {
     scope?: Record<string, import("../../type-system/type-expression").TypeExpression>,
   ) => {
     const diagnostics: Diagnostic[] = [];
-    const result = infer(expression, schema, types, operators, functions, diagnostics, scope);
+    const result = infer(
+      expression,
+      schema,
+      types,
+      operators,
+      functions,
+      conversions,
+      diagnostics,
+      scope,
+    );
     return { result, diagnostics };
   };
 
@@ -187,7 +186,7 @@ describe("타입 추론", () => {
 describe("함수 타입 추론", () => {
   const inferType = (expression: Expression) => {
     const diagnostics: Diagnostic[] = [];
-    const result = infer(expression, schema, types, operators, functions, diagnostics);
+    const result = infer(expression, schema, types, operators, functions, conversions, diagnostics);
     return { result, diagnostics };
   };
 
@@ -197,7 +196,6 @@ describe("함수 타입 추론", () => {
       name: "sum",
       params: [{ type: "identifier", name: "orders" }],
     };
-    // sum의 반환 타입은 number
     expect(inferType(expression).result).toEqual({ type: "number" });
   });
 
@@ -228,7 +226,7 @@ describe("함수 타입 추론", () => {
 describe("optional 처리", () => {
   const inferType = (expression: Expression) => {
     const diagnostics: Diagnostic[] = [];
-    const result = infer(expression, schema, types, operators, functions, diagnostics);
+    const result = infer(expression, schema, types, operators, functions, conversions, diagnostics);
     return { result, diagnostics };
   };
 

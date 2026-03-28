@@ -6,7 +6,7 @@ export interface TypeExpression {
   properties?: Record<string, TypeExpression>;
 }
 
-// ─── 헬퍼 ──────────────────────────────────────
+// ─── 생성 헬퍼 ──────────────────────────────────
 
 export const typeVar = (name: string): TypeExpression => ({ type: name });
 
@@ -25,3 +25,19 @@ export const lambda = (parameters: TypeExpression[], returns: TypeExpression): T
   parameters,
   returns,
 });
+
+// ─── optional 유틸리티 ─────────────────────────
+
+export const isOptional = (type: TypeExpression): boolean => type.type === "optional";
+
+export const unwrapOptional = (type: TypeExpression): TypeExpression => {
+  if (type.type === "optional" && type.typeParameters?.[0]) {
+    return type.typeParameters[0];
+  }
+  return type;
+};
+
+export const wrapOptional = (type: TypeExpression): TypeExpression => {
+  if (isOptional(type)) return type;
+  return { type: "optional", typeParameters: [type] };
+};
