@@ -1,22 +1,16 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import type { Expression } from "../ast/model";
 import type { ContextSchema } from "../schema/model";
-import { createTypeRegistry } from "../type-system/registry";
-import { createOperatorRegistry } from "../operator/registry";
-import { createFunctionRegistry } from "../function/registry";
-import { createConversionRegistry } from "../conversion/registry";
+import { createRegistries } from "../registries";
 import { registerBuiltins } from "../builtins";
 import { validate } from "../validator/validator";
 import { infer } from "../validator/infer";
 import type { Diagnostic } from "../validator/model";
 
-const types = createTypeRegistry();
-const operators = createOperatorRegistry();
-const functions = createFunctionRegistry();
-const conversions = createConversionRegistry();
+const registries = createRegistries();
 
 beforeAll(() => {
-  registerBuiltins(types, operators, functions, conversions);
+  registerBuiltins(registries);
 });
 
 const schema: ContextSchema = {
@@ -61,12 +55,11 @@ const schema: ContextSchema = {
   },
 };
 
-const runValidate = (expression: Expression) =>
-  validate(expression, schema, types, operators, functions, conversions);
+const runValidate = (expression: Expression) => validate(expression, schema, registries);
 
 const runInfer = (expression: Expression) => {
   const diagnostics: Diagnostic[] = [];
-  const result = infer(expression, schema, types, operators, functions, conversions, diagnostics);
+  const result = infer(expression, schema, registries, diagnostics);
   return { result, diagnostics };
 };
 

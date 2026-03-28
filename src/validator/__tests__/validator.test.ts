@@ -4,19 +4,13 @@ import { infer } from "../infer";
 import type { Expression } from "../../ast/model";
 import type { ContextSchema } from "../../schema/model";
 import type { Diagnostic } from "../model";
-import { createTypeRegistry } from "../../type-system/registry";
-import { createOperatorRegistry } from "../../operator/registry";
-import { createFunctionRegistry } from "../../function/registry";
-import { createConversionRegistry } from "../../conversion/registry";
+import { createRegistries } from "../../registries";
 import { registerBuiltins } from "../../builtins";
 
 // ─── 공통 셋업 ─────────────────────────────────
 
-const types = createTypeRegistry();
-const operators = createOperatorRegistry();
-const functions = createFunctionRegistry();
-const conversions = createConversionRegistry();
-registerBuiltins(types, operators, functions, conversions);
+const registries = createRegistries();
+registerBuiltins(registries);
 
 const schema: ContextSchema = {
   fields: {
@@ -52,19 +46,19 @@ const schema: ContextSchema = {
 describe("구조 검증", () => {
   it("유효한 AST → 빈 diagnostic", () => {
     const expression: Expression = { type: "number", value: 42 };
-    const result = validate(expression, schema, types, operators, functions, conversions);
+    const result = validate(expression, schema, registries);
     expect(result).toEqual([]);
   });
 
   it("미등록 함수 → diagnostic", () => {
     const expression: Expression = { type: "function", name: "unknown", params: [] };
-    const result = validate(expression, schema, types, operators, functions, conversions);
+    const result = validate(expression, schema, registries);
     expect(result.some((d) => d.category === "reference")).toBe(true);
   });
 
   it("함수 인자 수 불일치 → diagnostic", () => {
     const expression: Expression = { type: "function", name: "sum", params: [] };
-    const result = validate(expression, schema, types, operators, functions, conversions);
+    const result = validate(expression, schema, registries);
     expect(result.some((d) => d.category === "structure")).toBe(true);
   });
 
@@ -74,7 +68,7 @@ describe("구조 검증", () => {
       operator: "+",
       operands: [{ type: "number", value: 1 }],
     };
-    const result = validate(expression, schema, types, operators, functions, conversions);
+    const result = validate(expression, schema, registries);
     expect(result.some((d) => d.category === "structure")).toBe(true);
   });
 });
@@ -87,16 +81,7 @@ describe("타입 추론", () => {
     scope?: Record<string, import("../../type-system/type-expression").TypeExpression>,
   ) => {
     const diagnostics: Diagnostic[] = [];
-    const result = infer(
-      expression,
-      schema,
-      types,
-      operators,
-      functions,
-      conversions,
-      diagnostics,
-      scope,
-    );
+    const result = infer(expression, schema, registries, diagnostics, scope);
     return { result, diagnostics };
   };
 
@@ -186,7 +171,7 @@ describe("타입 추론", () => {
 describe("함수 타입 추론", () => {
   const inferType = (expression: Expression) => {
     const diagnostics: Diagnostic[] = [];
-    const result = infer(expression, schema, types, operators, functions, conversions, diagnostics);
+    const result = infer(expression, schema, registries, diagnostics);
     return { result, diagnostics };
   };
 
@@ -226,7 +211,7 @@ describe("함수 타입 추론", () => {
 describe("optional 처리", () => {
   const inferType = (expression: Expression) => {
     const diagnostics: Diagnostic[] = [];
-    const result = infer(expression, schema, types, operators, functions, conversions, diagnostics);
+    const result = infer(expression, schema, registries, diagnostics);
     return { result, diagnostics };
   };
 

@@ -4,10 +4,7 @@ import type { TypeExpression } from "../type-system/type-expression";
 import { isOptional, unwrapOptional, wrapOptional } from "../type-system/type-expression";
 import type { ContextSchema } from "../schema/model";
 import { fieldToType, findField } from "../schema/resolve";
-import type { TypeRegistry } from "../type-system/model";
-import type { OperatorRegistry } from "../operator/model";
-import type { FunctionRegistry } from "../function/model";
-import type { ConversionRegistry } from "../conversion/model";
+import type { Registries } from "../registries";
 import type { Diagnostic } from "./model";
 
 // ─── 타입 변수 해소 ────────────────────────────
@@ -70,71 +67,96 @@ const substituteBindings = (
 export const infer = (
   expression: Expression,
   schema: ContextSchema,
-  types: TypeRegistry,
-  operators: OperatorRegistry,
-  functions: FunctionRegistry,
-  conversions: ConversionRegistry,
+  registries: Registries,
   diagnostics: Diagnostic[],
   scope?: Record<string, TypeExpression>,
 ): TypeExpression => {
-  if (isScalarLiteral(expression)) {
-    return { type: expression.type };
-  }
+  const { types, operators, functions, conversions } = registries;
 
-  // identifier
-  if (expression.type === "identifier") {
-    if (scope && expression.name in scope) {
-      return scope[expression.name]!;
+  const infer_ = (
+    expr: Expression,
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    if (isScalarLiteral(expr)) {
+      return { type: expr.type };
     }
 
-    const field = schema.fields[expression.name];
-    if (!field) {
+    if (expr.type === "identifier") {
+      if (currentScope && expr.name in currentScope) {
+        return currentScope[expr.name]!;
+      }
+
+      const field = schema.fields[expr.name];
+      if (!field) {
+        diagnostics.push({
+          category: "reference",
+          message: `"${expr.name}"은 스키마에 정의되지 않았습니다`,
+          node: expr,
+        });
+        return { type: "unknown" };
+      }
+      return fieldToType(field);
+    }
+
+    if (expr.type === "access") {
+      return inferAccess(expr, currentScope);
+    }
+
+    if (expr.type === "index") {
+      return inferIndex(expr, currentScope);
+    }
+
+    if (expr.type === "operator") {
+      return inferOperator(expr, currentScope);
+    }
+
+    if (expr.type === "function") {
+      return inferFunction(expr, currentScope);
+    }
+
+    if (expr.type === "lambda") {
       diagnostics.push({
-        category: "reference",
-        message: `"${expression.name}"은 스키마에 정의되지 않았습니다`,
-        node: expression,
+        category: "structure",
+        message: "lambda는 함수 인자로만 사용할 수 있습니다",
+        node: expr,
       });
       return { type: "unknown" };
     }
-    return fieldToType(field);
-  }
 
-  // access
-  if (expression.type === "access") {
-    const objectType = infer(
-      expression.object,
-      schema,
-      types,
-      operators,
-      functions,
-      conversions,
-      diagnostics,
-      scope,
-    );
+    return { type: "unknown" };
+  };
+
+  // ─── access ───────────────────────────────────
+
+  const inferAccess = (
+    expr: Expression & { type: "access" },
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    const objectType = infer_(expr.object, currentScope);
     const baseType = isOptional(objectType) ? unwrapOptional(objectType) : objectType;
 
     if (baseType.type === "object") {
       if (baseType.properties) {
-        const propertyType = baseType.properties[expression.property];
+        const propertyType = baseType.properties[expr.property];
         if (!propertyType) {
           diagnostics.push({
             category: "reference",
-            message: `"${expression.property}" 속성이 존재하지 않습니다`,
-            node: expression,
+            message: `"${expr.property}" 속성이 존재하지 않습니다`,
+            node: expr,
           });
           return { type: "unknown" };
         }
         return isOptional(objectType) ? wrapOptional(propertyType) : propertyType;
       }
 
-      const objectField = findField(expression.object, schema);
+      const objectField = findField(expr.object, schema);
       if (objectField && "properties" in objectField) {
-        const propertyField = objectField.properties[expression.property];
+        const propertyField = objectField.properties[expr.property];
         if (!propertyField) {
           diagnostics.push({
             category: "reference",
-            message: `"${expression.property}" 속성이 존재하지 않습니다`,
-            node: expression,
+            message: `"${expr.property}" 속성이 존재하지 않습니다`,
+            node: expr,
           });
           return { type: "unknown" };
         }
@@ -145,12 +167,12 @@ export const infer = (
 
     const typeDef = types.lookup(baseType.type);
     if (typeDef?.fields) {
-      const fieldType = typeDef.fields[expression.property];
+      const fieldType = typeDef.fields[expr.property];
       if (!fieldType) {
         diagnostics.push({
           category: "reference",
-          message: `"${baseType.type}" 타입에 "${expression.property}" 필드가 없습니다`,
-          node: expression,
+          message: `"${baseType.type}" 타입에 "${expr.property}" 필드가 없습니다`,
+          node: expr,
         });
         return { type: "unknown" };
       }
@@ -160,170 +182,150 @@ export const infer = (
     diagnostics.push({
       category: "reference",
       message: `"${baseType.type}" 타입에서 속성 접근이 불가능합니다`,
-      node: expression,
+      node: expr,
     });
     return { type: "unknown" };
-  }
+  };
 
-  // index
-  if (expression.type === "index") {
-    const objectType = infer(
-      expression.object,
-      schema,
-      types,
-      operators,
-      functions,
-      conversions,
-      diagnostics,
-      scope,
-    );
+  // ─── index ────────────────────────────────────
+
+  const inferIndex = (
+    expr: Expression & { type: "index" },
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    const objectType = infer_(expr.object, currentScope);
     const baseType = isOptional(objectType) ? unwrapOptional(objectType) : objectType;
 
     if (baseType.type !== "array") {
       diagnostics.push({
         category: "type",
         message: "인덱스 접근은 배열 타입에서만 가능합니다",
-        node: expression,
+        node: expr,
       });
       return { type: "unknown" };
     }
 
-    const arrayField = findField(expression.object, schema);
+    const arrayField = findField(expr.object, schema);
     if (arrayField && "items" in arrayField) {
       const itemType = fieldToType(arrayField.items);
       return isOptional(objectType) ? wrapOptional(itemType) : itemType;
     }
 
     return { type: "unknown" };
-  }
+  };
 
-  // operator
-  if (expression.type === "operator") {
-    // contains: string 부분문자열 또는 array 원소 포함
-    if (expression.operator === "contains") {
-      const leftType = infer(
-        expression.operands[0]!,
-        schema,
-        types,
-        operators,
-        functions,
-        conversions,
-        diagnostics,
-        scope,
-      );
-      const rightType = infer(
-        expression.operands[1]!,
-        schema,
-        types,
-        operators,
-        functions,
-        conversions,
-        diagnostics,
-        scope,
-      );
+  // ─── operator ─────────────────────────────────
 
-      if (isOptional(leftType)) {
-        diagnostics.push({
-          category: "type",
-          message: "optional 타입에 직접 연산할 수 없습니다. coalesce를 사용하세요",
-          node: expression,
-        });
-        return { type: "unknown" };
-      }
-
-      const baseLeft = leftType;
-
-      if (baseLeft.type === "string") {
-        if (rightType.type !== "string" && rightType.type !== "unknown") {
-          diagnostics.push({
-            category: "type",
-            message: `string contains는 string만 허용하지만 ${rightType.type}입니다`,
-            node: expression,
-          });
-        }
-        return { type: "boolean" };
-      }
-
-      if (baseLeft.type === "array") {
-        const elementType = baseLeft.typeParameters?.[0];
-        if (elementType && rightType.type !== elementType.type && rightType.type !== "unknown") {
-          diagnostics.push({
-            category: "type",
-            message: `array<${elementType.type}> contains에 ${rightType.type}은 허용되지 않습니다`,
-            node: expression,
-          });
-        }
-        return { type: "boolean" };
-      }
-
-      diagnostics.push({
-        category: "type",
-        message: `"contains" 연산자는 string 또는 array에서만 사용할 수 있습니다`,
-        node: expression,
-      });
-      return { type: "unknown" };
+  const inferOperator = (
+    expr: Expression & { type: "operator" },
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    if (expr.operator === "contains") {
+      return inferContains(expr, currentScope);
     }
 
-    const operandTypes = expression.operands.map((operand) =>
-      infer(operand, schema, types, operators, functions, conversions, diagnostics, scope),
-    );
+    const operandTypes = expr.operands.map((operand) => infer_(operand, currentScope));
 
     for (const operandType of operandTypes) {
       if (isOptional(operandType)) {
         diagnostics.push({
           category: "type",
           message: "optional 타입에 직접 연산할 수 없습니다. coalesce를 사용하세요",
-          node: expression,
+          node: expr,
         });
         return { type: "unknown" };
       }
     }
 
     const typeNames = operandTypes.map((t) => t.type);
-    const definition = operators.lookup(expression.operator, typeNames as never);
+    const definition = operators.lookup(expr.operator, typeNames as never);
     if (!definition) {
       diagnostics.push({
         category: "type",
-        message: `"${expression.operator}" 연산자는 [${typeNames.join(", ")}] 타입 조합을 지원하지 않습니다`,
-        node: expression,
+        message: `"${expr.operator}" 연산자는 [${typeNames.join(", ")}] 타입 조합을 지원하지 않습니다`,
+        node: expr,
       });
       return { type: "unknown" };
     }
     return definition.returnType;
-  }
+  };
 
-  // function — 명시적 형변환 우선 조회
-  if (expression.type === "function") {
-    const conversionEntry = conversions.lookupByName(expression.name);
+  // ─── contains ─────────────────────────────────
+
+  const inferContains = (
+    expr: Expression & { type: "operator" },
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    const leftType = infer_(expr.operands[0]!, currentScope);
+    const rightType = infer_(expr.operands[1]!, currentScope);
+
+    if (isOptional(leftType)) {
+      diagnostics.push({
+        category: "type",
+        message: "optional 타입에 직접 연산할 수 없습니다. coalesce를 사용하세요",
+        node: expr,
+      });
+      return { type: "unknown" };
+    }
+
+    if (leftType.type === "string") {
+      if (rightType.type !== "string" && rightType.type !== "unknown") {
+        diagnostics.push({
+          category: "type",
+          message: `string contains는 string만 허용하지만 ${rightType.type}입니다`,
+          node: expr,
+        });
+      }
+      return { type: "boolean" };
+    }
+
+    if (leftType.type === "array") {
+      const elementType = leftType.typeParameters?.[0];
+      if (elementType && rightType.type !== elementType.type && rightType.type !== "unknown") {
+        diagnostics.push({
+          category: "type",
+          message: `array<${elementType.type}> contains에 ${rightType.type}은 허용되지 않습니다`,
+          node: expr,
+        });
+      }
+      return { type: "boolean" };
+    }
+
+    diagnostics.push({
+      category: "type",
+      message: `"contains" 연산자는 string 또는 array에서만 사용할 수 있습니다`,
+      node: expr,
+    });
+    return { type: "unknown" };
+  };
+
+  // ─── function ─────────────────────────────────
+
+  const inferFunction = (
+    expr: Expression & { type: "function" },
+    currentScope?: Record<string, TypeExpression>,
+  ): TypeExpression => {
+    const conversionEntry = conversions.lookupByName(expr.name);
     if (conversionEntry) {
-      if (expression.params[0]) {
-        const argType = infer(
-          expression.params[0],
-          schema,
-          types,
-          operators,
-          functions,
-          conversions,
-          diagnostics,
-          scope,
-        );
+      if (expr.params[0]) {
+        const argType = infer_(expr.params[0], currentScope);
         if (argType.type !== conversionEntry.sourceType && argType.type !== "unknown") {
           diagnostics.push({
             category: "type",
-            message: `"${expression.name}" 형변환은 ${conversionEntry.sourceType} 타입을 받지만 ${argType.type}입니다`,
-            node: expression,
+            message: `"${expr.name}" 형변환은 ${conversionEntry.sourceType} 타입을 받지만 ${argType.type}입니다`,
+            node: expr,
           });
         }
       }
       return { type: conversionEntry.definition.targetType };
     }
 
-    const definition = functions.lookup(expression.name);
+    const definition = functions.lookup(expr.name);
     if (!definition) {
       diagnostics.push({
         category: "reference",
-        message: `"${expression.name}" 함수가 등록되지 않았습니다`,
-        node: expression,
+        message: `"${expr.name}" 함수가 등록되지 않았습니다`,
+        node: expr,
       });
       return { type: "unknown" };
     }
@@ -332,7 +334,7 @@ export const infer = (
     const bindings = new Map<string, TypeExpression>();
 
     for (let i = 0; i < signature.parameters.length; i++) {
-      const paramExpr = expression.params[i];
+      const paramExpr = expr.params[i];
       const sigType = signature.parameters[i]!;
 
       if (!paramExpr) continue;
@@ -342,21 +344,12 @@ export const infer = (
           substituteBindings(p, bindings),
         );
 
-        const lambdaScope: Record<string, TypeExpression> = { ...scope };
+        const lambdaScope: Record<string, TypeExpression> = { ...currentScope };
         for (let j = 0; j < paramExpr.params.length; j++) {
           lambdaScope[paramExpr.params[j]!] = lambdaParamTypes[j] ?? { type: "unknown" };
         }
 
-        const bodyType = infer(
-          paramExpr.body,
-          schema,
-          types,
-          operators,
-          functions,
-          conversions,
-          diagnostics,
-          lambdaScope,
-        );
+        const bodyType = infer_(paramExpr.body, lambdaScope);
         const expectedReturn = substituteBindings(sigType.returns ?? { type: "unknown" }, bindings);
 
         if (bodyType.type !== expectedReturn.type && expectedReturn.type !== "unknown") {
@@ -373,31 +366,12 @@ export const infer = (
         continue;
       }
 
-      const actualType = infer(
-        paramExpr,
-        schema,
-        types,
-        operators,
-        functions,
-        conversions,
-        diagnostics,
-        scope,
-      );
+      const actualType = infer_(paramExpr, currentScope);
       resolveTypeVariable(sigType, actualType, signature.typeParameters, bindings);
     }
 
     return substituteBindings(signature.returns, bindings);
-  }
+  };
 
-  // lambda (단독 평가 불가)
-  if (expression.type === "lambda") {
-    diagnostics.push({
-      category: "structure",
-      message: "lambda는 함수 인자로만 사용할 수 있습니다",
-      node: expression,
-    });
-    return { type: "unknown" };
-  }
-
-  return { type: "unknown" };
+  return infer_(expression, scope);
 };

@@ -16,6 +16,9 @@ export type {
 export type { Result, Success, Failure, EvaluationError } from "./evaluator/model";
 export { success, failure } from "./evaluator/model";
 
+export type { Registries } from "./registries";
+export { createRegistries } from "./registries";
+
 export type { TypeDefinition, TypeRegistry } from "./type-system/model";
 export { createTypeRegistry } from "./type-system/registry";
 

@@ -1,33 +1,27 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import type { Expression } from "../ast/model";
 import type { Value } from "../type-system/model";
-import { createTypeRegistry } from "../type-system/registry";
-import { createOperatorRegistry } from "../operator/registry";
-import { createFunctionRegistry } from "../function/registry";
-import { createConversionRegistry } from "../conversion/registry";
+import { createRegistries } from "../registries";
 import { registerBuiltins } from "../builtins";
 import { createContext } from "../context/context";
 import { evaluate } from "../evaluator/evaluator";
 
-const types = createTypeRegistry();
-const operators = createOperatorRegistry();
-const functions = createFunctionRegistry();
-const conversions = createConversionRegistry();
+const registries = createRegistries();
 
 beforeAll(() => {
-  registerBuiltins(types, operators, functions, conversions);
+  registerBuiltins(registries);
 });
 
 const run = (expression: Expression, context: Record<string, unknown> = {}): Value => {
-  const ctx = createContext(context, types);
-  const result = evaluate(expression, ctx, types, operators, functions, conversions);
+  const ctx = createContext(context, registries.types);
+  const result = evaluate(expression, ctx, registries);
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
 };
 
 const runFailure = (expression: Expression, context: Record<string, unknown> = {}): string => {
-  const ctx = createContext(context, types);
-  const result = evaluate(expression, ctx, types, operators, functions, conversions);
+  const ctx = createContext(context, registries.types);
+  const result = evaluate(expression, ctx, registries);
   if (result.ok) throw new Error("Expected failure but got success");
   return result.error.message;
 };

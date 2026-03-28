@@ -1,7 +1,4 @@
-import type { TypeRegistry } from "./type-system/model";
-import type { OperatorRegistry } from "./operator/model";
-import type { FunctionRegistry } from "./function/model";
-import type { ConversionRegistry } from "./conversion/model";
+import type { Registries } from "./registries";
 import { registerBuiltinTypes } from "./type-system/builtins";
 import { NumberArithmetic, NumberComparable } from "./operator/number";
 import {
@@ -26,12 +23,9 @@ import {
 import { Filter, Map, Sum, Any, Every, Coalesce } from "./function/builtins";
 import { DatetimeToDate, DatetimeToTime } from "./conversion/builtins";
 
-export const registerBuiltins = (
-  types: TypeRegistry,
-  operators: OperatorRegistry,
-  functions: FunctionRegistry,
-  conversions: ConversionRegistry,
-): void => {
+export const registerBuiltins = (registries: Registries): void => {
+  const { types, operators, functions, conversions } = registries;
+
   registerBuiltinTypes(types);
 
   operators.register("number", [NumberArithmetic, NumberComparable, Equalable]);
