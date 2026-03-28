@@ -111,6 +111,9 @@ export const evaluate = (
     if (index.type !== "number") {
       return failure({ category: "type", message: "인덱스는 숫자여야 합니다", node: expression });
     }
+    if (!Number.isInteger(index.value)) {
+      return failure({ category: "type", message: "인덱스는 정수여야 합니다", node: expression });
+    }
 
     return success(object.items[index.value] ?? NULL_VALUE);
   }

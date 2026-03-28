@@ -1907,3 +1907,150 @@ describe("복합 비교 + 논리 연산", () => {
     expect(run(expr)).toEqual({ type: "boolean", value: true });
   });
 });
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("엣지 케이스", () => {
+  describe("인덱스 경계", () => {
+    it("소수점 인덱스 → failure", () => {
+      const expr: Expression = {
+        type: "index",
+        object: { type: "identifier", name: "items" },
+        index: { type: "number", value: 1.5 },
+      };
+      expect(runFailure(expr, { items: [10, 20, 30] })).toBeTruthy();
+    });
+
+    it("음수 인덱스 → null", () => {
+      const expr: Expression = {
+        type: "index",
+        object: { type: "identifier", name: "items" },
+        index: { type: "number", value: -1 },
+      };
+      expect(run(expr, { items: [10, 20, 30] })).toEqual({ type: "null" });
+    });
+  });
+
+  describe("datetime 비교 timezone 정규화", () => {
+    it("UTC 기준 올바른 순서 비교", () => {
+      // "...T12:00:00+09:00" = UTC 03:00, "...T04:00:00Z" = UTC 04:00
+      // 따라서 04:00Z > 12:00+09:00 (= 03:00Z)
+      const expr: Expression = {
+        type: "operator",
+        operator: ">",
+        operands: [
+          { type: "datetime", value: "2026-03-28T04:00:00Z" },
+          { type: "datetime", value: "2026-03-28T12:00:00+09:00" },
+        ],
+      };
+      expect(run(expr)).toEqual({ type: "boolean", value: true });
+    });
+
+    it("같은 시각, 다른 표기 → <= 동등", () => {
+      const expr: Expression = {
+        type: "operator",
+        operator: "<=",
+        operands: [
+          { type: "datetime", value: "2026-03-28T03:00:00Z" },
+          { type: "datetime", value: "2026-03-28T12:00:00+09:00" },
+        ],
+      };
+      // 둘 다 UTC 03:00 → 3 <= 3 = true
+      expect(run(expr)).toEqual({ type: "boolean", value: true });
+    });
+  });
+
+  describe("coalesce 경계", () => {
+    it("coalesce(null, null) → null", () => {
+      const expr: Expression = {
+        type: "function",
+        name: "coalesce",
+        params: [{ type: "null" } as Expression, { type: "null" } as Expression],
+      };
+      expect(run(expr)).toEqual({ type: "null" });
+    });
+  });
+
+  describe("형변환 경계", () => {
+    it("toDate: 소수점 초 포함 datetime", () => {
+      const expr: Expression = {
+        type: "function",
+        name: "toDate",
+        params: [{ type: "datetime", value: "2026-03-28T12:30:45.123Z" }],
+      };
+      expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "UTC" } });
+    });
+
+    it("toTime: 소수점 초 포함 datetime", () => {
+      const expr: Expression = {
+        type: "function",
+        name: "toTime",
+        params: [{ type: "datetime", value: "2026-03-28T12:30:45.999Z" }],
+      };
+      expect(run(expr)).toEqual({ type: "time", value: { time: "12:30:45", timezone: "UTC" } });
+    });
+
+    it("toDate: timezone 없는 datetime", () => {
+      const expr: Expression = {
+        type: "function",
+        name: "toDate",
+        params: [{ type: "datetime", value: "2026-03-28T12:00:00" }],
+      };
+      expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "UTC" } });
+    });
+  });
+
+  describe("통화 경계", () => {
+    it("음수 결과 허용: 10 - 20 = -10", () => {
+      const expr: Expression = {
+        type: "operator",
+        operator: "-",
+        operands: [
+          { type: "currency", value: { amount: 10, code: "USD" } },
+          { type: "currency", value: { amount: 20, code: "USD" } },
+        ],
+      };
+      expect(run(expr)).toEqual({ type: "currency", value: { amount: -10, code: "USD" } });
+    });
+
+    it("0 금액 통화", () => {
+      const expr: Expression = {
+        type: "operator",
+        operator: "+",
+        operands: [
+          { type: "currency", value: { amount: 0, code: "KRW" } },
+          { type: "currency", value: { amount: 1000, code: "KRW" } },
+        ],
+      };
+      expect(run(expr)).toEqual({ type: "currency", value: { amount: 1000, code: "KRW" } });
+    });
+  });
+
+  describe("null 전파 일관성", () => {
+    it("null.prop.prop → null (깊은 체인)", () => {
+      const expr: Expression = {
+        type: "access",
+        object: {
+          type: "access",
+          object: { type: "identifier", name: "missing" },
+          property: "a",
+        },
+        property: "b",
+      };
+      expect(run(expr, {})).toEqual({ type: "null" });
+    });
+
+    it("null[0].prop → null", () => {
+      const expr: Expression = {
+        type: "access",
+        object: {
+          type: "index",
+          object: { type: "identifier", name: "missing" },
+          index: { type: "number", value: 0 },
+        },
+        property: "name",
+      };
+      expect(run(expr, {})).toEqual({ type: "null" });
+    });
+  });
+});

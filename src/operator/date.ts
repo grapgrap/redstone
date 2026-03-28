@@ -26,6 +26,13 @@ const compare: Record<string, (a: string, b: string) => boolean> = {
   "<=": (a, b) => a <= b,
 };
 
+const compareNumbers: Record<string, (a: number, b: number) => boolean> = {
+  ">": (a, b) => a > b,
+  "<": (a, b) => a < b,
+  ">=": (a, b) => a >= b,
+  "<=": (a, b) => a <= b,
+};
+
 export const DatetimeComparable: OperatorDefinition = {
   name: "comparable",
   operators: [">", "<", ">=", "<="],
@@ -34,9 +41,20 @@ export const DatetimeComparable: OperatorDefinition = {
   execute: (operator, operands) => {
     const left = operands[0] as DatetimeValue;
     const right = operands[1] as DatetimeValue;
+    const leftMs = new Date(left.value).getTime();
+    const rightMs = new Date(right.value).getTime();
+
+    if (Number.isNaN(leftMs) || Number.isNaN(rightMs)) {
+      return failure({
+        category: "comparison",
+        message: "유효하지 않은 datetime 형식입니다",
+        node: operands[0] as never,
+      });
+    }
+
     return success({
       type: "boolean" as const,
-      value: compare[operator]!(left.value, right.value),
+      value: compareNumbers[operator]!(leftMs, rightMs),
     });
   },
 };
