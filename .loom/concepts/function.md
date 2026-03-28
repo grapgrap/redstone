@@ -17,7 +17,15 @@
 
 - 내장 함수: 라이브러리가 레지스트리에 기본 등록하는 함수
 - 레지스트리: 함수 이름, 구현, 시그니처를 매핑하는 저장소. validator와 evaluator 모두에 주입되는 독립적 공유 의존성이다
-- 시그니처: 함수의 타입 정보를 선언하는 메타데이터. typeParameters, parameters, returns로 구성된다
+
+FunctionDefinition은 Declaration(포팅 계약)과 Implementation(플랫폼 구현)으로 구성된다:
+
+**Declaration** (JSON-직렬화 가능한 포팅 계약):
+- `name`: 함수 이름
+- `signature`: 시그니처 (typeParameters, parameters, returns)
+
+**Implementation** (플랫폼별 구현):
+- `execute`: 인자를 받아 결과를 산출
 
 ### 시그니처
 
