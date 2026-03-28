@@ -1,9 +1,12 @@
 import type { Value, ValueType } from "../type-system/model";
 import type { Result } from "../evaluator/model";
 
-export interface ConversionDefinition {
+export interface ConversionDeclaration {
   name?: string;
   targetType: ValueType;
+}
+
+export interface ConversionDefinition extends ConversionDeclaration {
   convert: (value: Value) => Result<Value>;
 }
 

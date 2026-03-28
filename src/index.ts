@@ -19,13 +19,22 @@ export { success, failure } from "./evaluator/model";
 export type { TypeDefinition, TypeRegistry } from "./type-system/model";
 export { createTypeRegistry } from "./type-system/registry";
 
-export type { OperatorDefinition, OperatorRegistry } from "./operator/model";
+export type { OperatorDeclaration, OperatorDefinition, OperatorRegistry } from "./operator/model";
 export { createOperatorRegistry } from "./operator/registry";
 
-export type { FunctionSignature, FunctionDefinition, FunctionRegistry } from "./function/model";
+export type {
+  FunctionSignature,
+  FunctionDeclaration,
+  FunctionDefinition,
+  FunctionRegistry,
+} from "./function/model";
 export { createFunctionRegistry } from "./function/registry";
 
-export type { ConversionDefinition, ConversionRegistry } from "./conversion/model";
+export type {
+  ConversionDeclaration,
+  ConversionDefinition,
+  ConversionRegistry,
+} from "./conversion/model";
 export { createConversionRegistry } from "./conversion/registry";
 
 export type { ContextSchema, SchemaField } from "./schema/model";

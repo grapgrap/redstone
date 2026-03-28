@@ -15,9 +15,12 @@ export interface FunctionSignature {
 
 export type EvaluateLambda = (lambda: LambdaNode, bindings: Record<string, Value>) => Result<Value>;
 
-export interface FunctionDefinition {
+export interface FunctionDeclaration {
   name: string;
   signature: FunctionSignature;
+}
+
+export interface FunctionDefinition extends FunctionDeclaration {
   execute: (
     params: ReadonlyArray<Value | LambdaNode>,
     evaluateLambda: EvaluateLambda,
