@@ -245,6 +245,14 @@ export const infer = (
       }
 
       if (baseLeft.type === "array") {
+        const elementType = baseLeft.typeParameters?.[0];
+        if (elementType && rightType.type !== elementType.type && rightType.type !== "unknown") {
+          diagnostics.push({
+            category: "type",
+            message: `array<${elementType.type}> contains에 ${rightType.type}은 허용되지 않습니다`,
+            node: expression,
+          });
+        }
         return { type: "boolean" };
       }
 

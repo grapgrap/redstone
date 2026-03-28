@@ -21,3 +21,4 @@ export {
   isTruthy,
   isBooleanOrNull,
 } from "./logical";
+export { DatetimeComparable, DateComparable, TimeComparable } from "./date";

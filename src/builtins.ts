@@ -14,6 +14,7 @@ import {
   CurrencyNumberDivide,
 } from "./operator/currency";
 import { Equalable } from "./operator/equalable";
+import { DatetimeComparable, DateComparable, TimeComparable } from "./operator/date";
 import {
   BooleanLogical,
   BooleanNot,
@@ -23,13 +24,7 @@ import {
   NullBooleanLogical,
 } from "./operator/logical";
 import { Filter, Map, Sum, Any, Every, Coalesce } from "./function/builtins";
-import {
-  BooleanToNumber,
-  BooleanToString,
-  NumberToString,
-  StringToNumber,
-  NumberToStringExplicit,
-} from "./conversion/builtins";
+import { DatetimeToDate, DatetimeToTime } from "./conversion/builtins";
 
 export const registerBuiltins = (
   types: TypeRegistry,
@@ -43,9 +38,9 @@ export const registerBuiltins = (
   operators.register("string", [Equalable]);
   operators.register("boolean", [Equalable, BooleanLogical, BooleanNot, BooleanNullLogical]);
   operators.register("null", [Equalable, NullLogical, NullNot, NullBooleanLogical]);
-  operators.register("datetime", [Equalable]);
-  operators.register("date", [Equalable]);
-  operators.register("time", [Equalable]);
+  operators.register("datetime", [Equalable, DatetimeComparable]);
+  operators.register("date", [Equalable, DateComparable]);
+  operators.register("time", [Equalable, TimeComparable]);
   operators.register("currency", [
     CurrencyAddSubtract,
     CurrencyDivision,
@@ -61,7 +56,5 @@ export const registerBuiltins = (
 
   functions.register(Filter, Map, Sum, Any, Every, Coalesce);
 
-  conversions.register("boolean", [BooleanToNumber, BooleanToString]);
-  conversions.register("number", [NumberToString, NumberToStringExplicit]);
-  conversions.register("string", [StringToNumber]);
+  conversions.register("datetime", [DatetimeToDate, DatetimeToTime]);
 };

@@ -239,31 +239,67 @@ describe("유효한 AST — 빈 diagnostic", () => {
     expect(runValidate(expr)).toEqual([]);
   });
 
-  it("명시적 형변환 toNumber", () => {
+  it("명시적 형변환 toDate", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
-      params: [{ type: "string", value: "42" }],
+      name: "toDate",
+      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
     };
     expect(runValidate(expr)).toEqual([]);
   });
 
-  it("명시적 형변환 toString", () => {
+  it("명시적 형변환 toTime", () => {
     const expr: Expression = {
       type: "function",
-      name: "toString",
-      params: [{ type: "number", value: 42 }],
+      name: "toTime",
+      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
     };
     expect(runValidate(expr)).toEqual([]);
   });
 
-  it("형변환 후 연산 체인", () => {
+  it("datetime 비교", () => {
     const expr: Expression = {
       type: "operator",
-      operator: "+",
+      operator: ">",
       operands: [
-        { type: "function", name: "toNumber", params: [{ type: "string", value: "10" }] },
-        { type: "identifier", name: "price" },
+        { type: "identifier", name: "createdAt" },
+        { type: "datetime", value: "2026-01-01T00:00:00Z" },
+      ],
+    };
+    expect(runValidate(expr)).toEqual([]);
+  });
+
+  it("date 비교", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">=",
+      operands: [
+        { type: "identifier", name: "birthDate" },
+        { type: "date", value: { date: "2000-01-01", timezone: "UTC" } },
+      ],
+    };
+    expect(runValidate(expr)).toEqual([]);
+  });
+
+  it("time 비교", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<",
+      operands: [
+        { type: "identifier", name: "checkInTime" },
+        { type: "time", value: { time: "18:00:00", timezone: "UTC" } },
+      ],
+    };
+    expect(runValidate(expr)).toEqual([]);
+  });
+
+  it("toDate 후 비교 체인", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        { type: "function", name: "toDate", params: [{ type: "identifier", name: "createdAt" }] },
+        { type: "identifier", name: "birthDate" },
       ],
     };
     expect(runValidate(expr)).toEqual([]);
@@ -434,8 +470,8 @@ describe("타입 에러 검출", () => {
   it("형변환 소스 타입 불일치 → diagnostic", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
-      params: [{ type: "number", value: 42 }],
+      name: "toDate",
+      params: [{ type: "string", value: "not-datetime" }],
     };
     const diagnostics = runValidate(expr);
     expect(diagnostics.some((d) => d.category === "type")).toBe(true);
@@ -444,14 +480,27 @@ describe("타입 에러 검출", () => {
   it("형변환 인자 수 불일치 → diagnostic", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
+      name: "toDate",
       params: [
-        { type: "string", value: "1" },
-        { type: "string", value: "2" },
+        { type: "datetime", value: "2026-03-28T00:00:00Z" },
+        { type: "datetime", value: "2026-03-29T00:00:00Z" },
       ],
     };
     const diagnostics = runValidate(expr);
     expect(diagnostics.some((d) => d.category === "structure")).toBe(true);
+  });
+
+  it("array<string> contains number → diagnostic", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "contains",
+      operands: [
+        { type: "identifier", name: "tags" },
+        { type: "number", value: 42 },
+      ],
+    };
+    const diagnostics = runValidate(expr);
+    expect(diagnostics.some((d) => d.category === "type")).toBe(true);
   });
 
   it("lambda 단독 사용 → diagnostic", () => {
@@ -590,22 +639,46 @@ describe("타입 추론 정확성", () => {
     expect(runInfer(expr).result).toEqual({ type: "boolean" });
   });
 
-  it("toNumber → number", () => {
+  it("toDate → date", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
-      params: [{ type: "string", value: "42" }],
+      name: "toDate",
+      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
     };
-    expect(runInfer(expr).result).toEqual({ type: "number" });
+    expect(runInfer(expr).result).toEqual({ type: "date" });
   });
 
-  it("toString → string", () => {
+  it("toTime → time", () => {
     const expr: Expression = {
       type: "function",
-      name: "toString",
-      params: [{ type: "number", value: 42 }],
+      name: "toTime",
+      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
     };
-    expect(runInfer(expr).result).toEqual({ type: "string" });
+    expect(runInfer(expr).result).toEqual({ type: "time" });
+  });
+
+  it("datetime > datetime → boolean", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        { type: "identifier", name: "createdAt" },
+        { type: "datetime", value: "2026-01-01T00:00:00Z" },
+      ],
+    };
+    expect(runInfer(expr).result).toEqual({ type: "boolean" });
+  });
+
+  it("date >= date → boolean", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">=",
+      operands: [
+        { type: "identifier", name: "birthDate" },
+        { type: "date", value: { date: "2000-01-01", timezone: "UTC" } },
+      ],
+    };
+    expect(runInfer(expr).result).toEqual({ type: "boolean" });
   });
 
   it("currency / currency → number (비율)", () => {
@@ -952,13 +1025,34 @@ describe("복합 비즈니스 규칙 — validator", () => {
     expect(runValidate(expr)).toEqual([]);
   });
 
-  it("toNumber 후 산술: toNumber('10') + price", () => {
+  it("toDate(createdAt) >= birthDate — 변환 후 비교", () => {
     const expr: Expression = {
       type: "operator",
-      operator: "+",
+      operator: ">=",
       operands: [
-        { type: "function", name: "toNumber", params: [{ type: "string", value: "10" }] },
-        { type: "identifier", name: "price" },
+        { type: "function", name: "toDate", params: [{ type: "identifier", name: "createdAt" }] },
+        { type: "identifier", name: "birthDate" },
+      ],
+    };
+    expect(runValidate(expr)).toEqual([]);
+  });
+
+  it("between 패턴 유효성: start <= date and date <= end", () => {
+    const target: Expression = { type: "identifier", name: "birthDate" };
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        {
+          type: "operator",
+          operator: ">=",
+          operands: [target, { type: "date", value: { date: "2000-01-01", timezone: "UTC" } }],
+        },
+        {
+          type: "operator",
+          operator: "<=",
+          operands: [target, { type: "date", value: { date: "2010-12-31", timezone: "UTC" } }],
+        },
       ],
     };
     expect(runValidate(expr)).toEqual([]);

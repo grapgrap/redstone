@@ -926,53 +926,214 @@ describe("contains 연산자", () => {
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-describe("명시적 형변환", () => {
-  it("toNumber: 문자열 → 숫자", () => {
+describe("명시적 형변환: datetime → date, time", () => {
+  it("toDate: datetime → date", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
-      params: [{ type: "string", value: "42" }],
+      name: "toDate",
+      params: [{ type: "datetime", value: "2026-03-28T12:00:00Z" }],
     };
-    expect(run(expr)).toEqual({ type: "number", value: 42 });
+    expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "UTC" } });
   });
 
-  it("toNumber: 소수점 문자열", () => {
+  it("toDate: timezone 보존", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
-      params: [{ type: "string", value: "3.14" }],
+      name: "toDate",
+      params: [{ type: "datetime", value: "2026-03-28T21:00:00+09:00" }],
     };
-    expect(run(expr)).toEqual({ type: "number", value: 3.14 });
+    expect(run(expr)).toEqual({ type: "date", value: { date: "2026-03-28", timezone: "+09:00" } });
   });
 
-  it("toNumber: 변환 불가 → failure", () => {
+  it("toTime: datetime → time", () => {
     const expr: Expression = {
       type: "function",
-      name: "toNumber",
-      params: [{ type: "string", value: "abc" }],
+      name: "toTime",
+      params: [{ type: "datetime", value: "2026-03-28T14:30:00Z" }],
+    };
+    expect(run(expr)).toEqual({ type: "time", value: { time: "14:30:00", timezone: "UTC" } });
+  });
+
+  it("toDate: 잘못된 형식 → failure", () => {
+    const expr: Expression = {
+      type: "function",
+      name: "toDate",
+      params: [{ type: "datetime", value: "not-a-date" }],
     };
     expect(runFailure(expr)).toContain("변환");
   });
 
-  it("toString: 숫자 → 문자열", () => {
-    const expr: Expression = {
-      type: "function",
-      name: "toString",
-      params: [{ type: "number", value: 42 }],
-    };
-    expect(run(expr)).toEqual({ type: "string", value: "42" });
-  });
-
-  it("형변환 후 연산: toNumber(str) + 1", () => {
+  it("변환 후 비교: toDate(datetime) > date", () => {
     const expr: Expression = {
       type: "operator",
-      operator: "+",
+      operator: ">",
       operands: [
-        { type: "function", name: "toNumber", params: [{ type: "string", value: "10" }] },
-        { type: "number", value: 1 },
+        {
+          type: "function",
+          name: "toDate",
+          params: [{ type: "datetime", value: "2026-03-29T00:00:00Z" }],
+        },
+        { type: "date", value: { date: "2026-03-28", timezone: "UTC" } },
       ],
     };
-    expect(run(expr)).toEqual({ type: "number", value: 11 });
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe("datetime/date/time 비교", () => {
+  it("datetime > datetime", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        { type: "datetime", value: "2026-03-29T00:00:00Z" },
+        { type: "datetime", value: "2026-03-28T00:00:00Z" },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("datetime <= datetime (같은 값)", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<=",
+      operands: [
+        { type: "datetime", value: "2026-03-28T12:00:00Z" },
+        { type: "datetime", value: "2026-03-28T12:00:00Z" },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("date > date (동일 timezone)", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        { type: "date", value: { date: "2026-04-01", timezone: "UTC" } },
+        { type: "date", value: { date: "2026-03-28", timezone: "UTC" } },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("date < date", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<",
+      operands: [
+        { type: "date", value: { date: "2026-03-01", timezone: "UTC" } },
+        { type: "date", value: { date: "2026-03-28", timezone: "UTC" } },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("date >= date (경계)", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">=",
+      operands: [
+        { type: "date", value: { date: "2026-03-28", timezone: "UTC" } },
+        { type: "date", value: { date: "2026-03-28", timezone: "UTC" } },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("이종 timezone date 비교 → failure", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        { type: "date", value: { date: "2026-03-29", timezone: "UTC" } },
+        { type: "date", value: { date: "2026-03-28", timezone: "Asia/Seoul" } },
+      ],
+    };
+    expect(runFailure(expr)).toContain("timezone");
+  });
+
+  it("time > time (동일 timezone)", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: ">",
+      operands: [
+        { type: "time", value: { time: "14:30:00", timezone: "UTC" } },
+        { type: "time", value: { time: "09:00:00", timezone: "UTC" } },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("time <= time", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<=",
+      operands: [
+        { type: "time", value: { time: "09:00:00", timezone: "UTC" } },
+        { type: "time", value: { time: "17:00:00", timezone: "UTC" } },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("이종 timezone time 비교 → failure", () => {
+    const expr: Expression = {
+      type: "operator",
+      operator: "<",
+      operands: [
+        { type: "time", value: { time: "09:00:00", timezone: "UTC" } },
+        { type: "time", value: { time: "18:00:00", timezone: "+09:00" } },
+      ],
+    };
+    expect(runFailure(expr)).toContain("timezone");
+  });
+
+  it("between 패턴: start <= date and date <= end", () => {
+    const target: Expression = { type: "date", value: { date: "2026-03-15", timezone: "UTC" } };
+    const start: Expression = { type: "date", value: { date: "2026-03-01", timezone: "UTC" } };
+    const end: Expression = { type: "date", value: { date: "2026-03-31", timezone: "UTC" } };
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        { type: "operator", operator: ">=", operands: [target, start] },
+        { type: "operator", operator: "<=", operands: [target, end] },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
+  });
+
+  it("between 패턴: 범위 밖 → false", () => {
+    const target: Expression = { type: "date", value: { date: "2026-04-05", timezone: "UTC" } };
+    const start: Expression = { type: "date", value: { date: "2026-03-01", timezone: "UTC" } };
+    const end: Expression = { type: "date", value: { date: "2026-03-31", timezone: "UTC" } };
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        { type: "operator", operator: ">=", operands: [target, start] },
+        { type: "operator", operator: "<=", operands: [target, end] },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: false });
+  });
+
+  it("between 패턴: 시간 범위 (업무 시간)", () => {
+    const now: Expression = { type: "time", value: { time: "10:30:00", timezone: "UTC" } };
+    const open: Expression = { type: "time", value: { time: "09:00:00", timezone: "UTC" } };
+    const close: Expression = { type: "time", value: { time: "18:00:00", timezone: "UTC" } };
+    const expr: Expression = {
+      type: "operator",
+      operator: "and",
+      operands: [
+        { type: "operator", operator: ">=", operands: [now, open] },
+        { type: "operator", operator: "<", operands: [now, close] },
+      ],
+    };
+    expect(run(expr)).toEqual({ type: "boolean", value: true });
   });
 });
 
