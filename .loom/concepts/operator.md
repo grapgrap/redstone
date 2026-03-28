@@ -27,7 +27,8 @@ AST에 별도 노드로 존재하는 연산 기호. trait에 의해 그룹화되
 
 - 연산자는 피연산자(표현식 노드)를 받아 연산을 수행한다. 논리 연산자(`and`, `or`)는 단축 평가(short-circuit)를 수행하며, 피연산자는 boolean과 null만 허용한다
 - 어떤 타입 쌍이 어떤 연산자를 지원하는지는 매개변수화된 trait이 정의한다
-- 신택스 슈거 연산자(예: `in`, `between`)도 AST에 별도 노드로 존재한다 (의도 보존)
+- 신택스 슈거 연산자(예: `contains`)도 AST에 별도 노드로 존재한다. 슈거 연산자는 타입 쌍이 다양(string+string, array+any)하여 trait/registry 체계 대신 evaluator가 직접 처리한다
+- 교차 타입 산술: `currency * number`(스케일링), `currency / number`(분할), `currency / currency`(비율 → number)처럼 서로 다른 타입 쌍의 연산도 trait으로 정의한다
 
 ## 트레이드오프
 

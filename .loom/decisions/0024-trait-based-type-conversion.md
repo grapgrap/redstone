@@ -46,3 +46,7 @@
 - [[type-system]] - 타입 간 변환 관계가 구조적으로 선언된다. 정보 손실 변환을 허용한다
 - [[function]] - 형변환은 단순 함수가 아닌 trait 계약이다
 - [[validator]] - context 스키마와 함께 변환 유효성을 정적 검증한다
+
+## 후기 (2026-03-28)
+
+datetime → date (toDate), datetime → time (toTime) 형변환을 구현하면서, "항상 성공(From)"의 전제가 드러났다. 유효한 ISO-8601 datetime이면 From이 성립하지만, 시스템이 datetime validity를 입력 시점에 강제하지 않으므로 malformed datetime에서 실패할 수 있다. 현재 구현은 failure를 반환하여 TryFrom처럼 동작한다. "From의 '항상 성공'은 유효한 값 전제"라는 해석으로 운용하되, TryFrom 도입 시 이 경계를 재검토해야 한다.

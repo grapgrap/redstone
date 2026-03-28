@@ -44,5 +44,5 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 - [[context]] - evaluator가 identifier를 해석하는 데이터 환경
 - [[trait]] - (좌항, 우항) 타입 쌍으로 trait 구현을 조회하고 연산을 수행한다
 - [[function]] - evaluator가 레지스트리를 통해 실행한다
-- [[trait]] - 형변환 레지스트리를 주입받아 명시적 형변환을 실행한다
+- [[conversion]] - 형변환 레지스트리를 주입받아 명시적 형변환을 실행한다
 - [[validator]] - evaluator에 앞서 AST의 구조적 정합성을 검증한다
