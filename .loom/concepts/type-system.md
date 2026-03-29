@@ -23,7 +23,7 @@ AST 노드가 표현할 수 있는 값의 종류를 정의한다. 각 type은 �
 
 - **스칼라**: 내부 필드 없음 — string, number, boolean, null, datetime
 - **구조체**: 내부 필드 있음 — currency, date, time
-- **컨테이너**: 별도 메커니즘 (index 노드, context schema) — array, object
+- **컨테이너**: `compound: true`로 등록. AST 리터럴로 나타나지 않으며 런타임 전용 — array, object
 
 **Primitive Literal** — 순수 값
 
