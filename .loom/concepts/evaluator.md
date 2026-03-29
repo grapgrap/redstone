@@ -36,7 +36,7 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 ## 트레이드오프
 
 - eval()을 사용하지 않는다. 다국어 포팅을 위해 각 플랫폼이 evaluator를 독립 구현한다
-- AST의 구조적 검증은 evaluator의 책임이 아니다. [[validator]]가 사전에 수행한다. evaluator는 validation을 통과한 AST만 평가한다
+- AST의 구조적 검증은 evaluator의 책임이 아니다. validator가 별도로 수행한다. 둘은 실행상 독립적이며, "validate 후 evaluate"는 사용 권장이지 구조적 제약이 아니다
 - 에러 전파 시 근본 원인만 전달한다. 에러 체인은 AST 구조의 중복 표현이므로 만들지 않는다
 
 ## 관련 컨셉
@@ -46,4 +46,5 @@ JSON-직렬화된 표현식 트리를 실제로 실행하여 값을 만들어낸
 - [[operator]] - (연산자, 타입 쌍)으로 맵에서 구현을 조회하여 연산을 수행한다
 - [[function]] - evaluator가 레지스트리를 통해 실행한다
 - [[conversion]] - 형변환 레지스트리를 주입받아 명시적 형변환을 실행한다
-- [[validator]] - evaluator에 앞서 AST의 구조적 정합성을 검증한다
+- [[validator]] - 같은 AST와 레지스트리를 소비하는 독립적인 소비자. 실행 순서 의존 없음
+- [[registry]] - 동작의 Declaration과 Implementation을 조회한다
