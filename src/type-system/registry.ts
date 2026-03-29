@@ -11,8 +11,13 @@ export const createTypeRegistry = (): TypeRegistry => {
 
   const lookup = (name: string): TypeDefinition | undefined => entries.get(name);
 
+  const isLiteral = (name: string): boolean => {
+    const definition = entries.get(name);
+    return definition !== undefined && !definition.compound;
+  };
+
   const structuredTypes = (): TypeDefinition[] =>
     [...entries.values()].filter((definition) => definition.fields !== undefined);
 
-  return { register, lookup, structuredTypes };
+  return { register, lookup, isLiteral, structuredTypes };
 };

@@ -37,16 +37,12 @@ const evalAccess = (
   }
 
   const typeDef = types.lookup(object.type);
-  if (
-    typeDef?.fields?.[expr.property] &&
-    "value" in object &&
-    typeof object.value === "object" &&
-    object.value !== null
-  ) {
+  const fieldType = typeDef?.fields?.[expr.property];
+  if (fieldType && "value" in object && typeof object.value === "object" && object.value !== null) {
     const raw = (object.value as Record<string, unknown>)[expr.property];
-    if (typeof raw === "string") return success({ type: "string", value: raw });
-    if (typeof raw === "number") return success({ type: "number", value: raw });
-    if (typeof raw === "boolean") return success({ type: "boolean", value: raw });
+    if (raw !== undefined) {
+      return success({ type: fieldType.type, value: raw } as Value);
+    }
   }
 
   return SUCCESS_NULL;
@@ -254,7 +250,7 @@ export const evaluate = (
   const { types, operators, functions, conversions } = registries;
 
   const eval_: Eval = (expr, ctx) => {
-    if (isScalarLiteral(expr)) return success(expr);
+    if (isScalarLiteral(expr, types)) return success(expr);
     if (expr.type === "identifier") return success(ctx.resolve(expr.name) ?? NULL_VALUE);
     if (expr.type === "access") return evalAccess(expr, ctx, eval_, types);
     if (expr.type === "index") return evalIndex(expr, ctx, eval_);

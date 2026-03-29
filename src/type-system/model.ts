@@ -85,10 +85,12 @@ export type ValueType = Value["type"];
 export interface TypeDefinition {
   name: string;
   fields?: Record<string, TypeExpression>;
+  compound?: boolean;
 }
 
 export interface TypeRegistry {
   register(...definitions: TypeDefinition[]): void;
   lookup(name: string): TypeDefinition | undefined;
+  isLiteral(name: string): boolean;
   structuredTypes(): TypeDefinition[];
 }

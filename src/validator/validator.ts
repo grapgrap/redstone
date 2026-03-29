@@ -12,10 +12,10 @@ const validateStructure = (
   registries: Registries,
   diagnostics: Diagnostic[],
 ): void => {
-  const { functions, conversions } = registries;
+  const { types, functions, conversions } = registries;
 
   const walk = (expr: Expression): void => {
-    if (isScalarLiteral(expr)) return;
+    if (isScalarLiteral(expr, types)) return;
 
     if (expr.type === "identifier") {
       if (!expr.name || typeof expr.name !== "string") {

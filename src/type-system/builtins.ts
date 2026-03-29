@@ -10,7 +10,7 @@ export const registerBuiltinTypes = (types: TypeRegistry): void => {
     { name: "date", fields: { date: { type: "string" }, timezone: { type: "string" } } },
     { name: "time", fields: { time: { type: "string" }, timezone: { type: "string" } } },
     { name: "currency", fields: { amount: { type: "number" }, code: { type: "string" } } },
-    { name: "array" },
-    { name: "object" },
+    { name: "array", compound: true },
+    { name: "object", compound: true },
   );
 };

@@ -311,7 +311,7 @@ export const infer = (
   const { types, operators, functions, conversions } = registries;
 
   const infer_: Infer = (expr, currentScope) => {
-    if (isScalarLiteral(expr)) return { type: expr.type };
+    if (isScalarLiteral(expr, types)) return { type: expr.type };
 
     if (expr.type === "identifier") {
       if (currentScope && expr.name in currentScope) {
