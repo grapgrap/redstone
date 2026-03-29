@@ -9,7 +9,7 @@
 - **재료**: 시스템을 이루는 구성 요소
 - **조직**: 재료를 조직하여 쿼리 편의와 포팅 커버리지 가시성을 제공
 - **입력**: 시스템이 처리를 보장해야 하는 요소
-- **소비자**: 맵을 소비하여 입력을 처리
+- **소비자**: 레지스트리를 소비하여 입력을 처리
 
 ## Concepts
 
@@ -77,5 +77,5 @@ schema: context ──기술──▶ context schema ──주입──▶ valid
         validator ──타입 추론──▶ 연산자 (returnType 조회)
                                ▶ function 시그니처 (타입 변수 해소)
                                ▶ conversion (returnType 추론)
-        function 시그니처: typeParameters + parameters + returns. 타입 표현식 3종(타입 참조, 매개변수화, 람다)
+        function 시그니처: typeParameters + parameters + returnType. 타입 표현식 3종(타입 참조, 매개변수화, 람다)
 ```
