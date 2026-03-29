@@ -22,10 +22,18 @@ FunctionDefinition은 Declaration(포팅 계약)과 Implementation(플랫폼 구
 
 **Declaration** (JSON-직렬화 가능한 포팅 계약):
 - `name`: 함수 이름
-- `signature`: 시그니처 (typeParameters, parameters, returns)
+- `signature`: 시그니처 (typeParameters, parameters, returnType)
 
 **Implementation** (플랫폼별 구현):
 - `execute`: 인자를 받아 결과를 산출
+
+### 선언 구조
+
+함수의 선언은 통일 프레임을 따른다:
+
+- **name**: 함수 이름 (e.g., `filter`, `sum`)
+- **parameters**: 파라미터 타입 표현식 목록
+- **returnType**: 반환 타입 표현식
 
 ### 시그니처
 
@@ -33,7 +41,7 @@ FunctionDefinition은 Declaration(포팅 계약)과 Implementation(플랫폼 구
 
 - **typeParameters**: 타입 변수 목록 (없을 수 있음)
 - **parameters**: 파라미터 타입 표현식 목록
-- **returns**: 반환 타입 표현식
+- **returnType**: 반환 타입 표현식
 
 타입 표현식은 세 가지 종류이다:
 
@@ -61,7 +69,7 @@ coalesce<T> : (optional<T>, T)              → T
 
 ## 트레이드오프
 
-- 함수의 파라미터 타입 제약은 trait이 아닌 시그니처에서 직접 명시한다. 연산자는 trait, 함수는 시그니처로 반환 타입을 제공한다
+- 함수의 다형성은 시그니처의 타입 변수 해소로 달성된다. 같은 이름에 하나의 등록이며, 타입 변수가 호출 시점에 실제 인자 타입으로 해소된다. 연산자의 (이름, 타입 조합) 디스패치, 형변환의 (소스, 타겟) 디스패치와 대비된다
 - 함수 구현은 동기 또는 비동기일 수 있다. AST는 이를 구분하지 않으며, evaluator가 투명하게 처리한다
 - 시그니처는 JSON-직렬화 가능한 메타데이터이다. 각 플랫폼의 validator가 이 메타데이터를 읽어 동일한 타입 추론을 수행한다
 

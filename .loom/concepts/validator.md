@@ -29,16 +29,16 @@ AST의 정합성을 실행 전에 검증하는 정적 분석기. schema를 기�
 - access 검증: object가 유효한 표현식인지, property가 문자열인지
 - index 검증: object와 index가 유효한 표현식인지
 - 함수 검증: 레지스트리 존재 여부, 인자 수
-- 형변환 검증: conversion 노드의 이름이 형변환 레지스트리에 등록되어 있는지 확인. 인자 1개 제약은 AST 구조(`operand` 단일 필드)가 강제
+- 형변환 검증: conversion 노드의 이름이 형변환 레지스트리에 등록되어 있는지 확인. 인자 1개 제약은 AST 구조(`source` 단일 필드)가 강제
 - lambda 검증: params가 유효한 identifier인지, body가 유효한 표현식인지
 
 **타입 검증**:
-- 타입 추론: 리프(schema, 리터럴) → access/index(구조 탐색) → 연산자(trait 반환 타입) → 함수(시그니처 기반 추론) 순으로 각 노드의 타입을 추론한다
+- 타입 추론: 리프(schema, 리터럴) → access/index(구조 탐색) → 연산자(returnType 조회) → 함수(시그니처 기반 추론) 순으로 각 노드의 타입을 추론한다
 - identifier 해석 검증: schema에 없는 이름이면 에러
 - access 타입 검증: object의 타입에 따라 context schema 또는 type 정의에서 property의 존재와 타입을 조회한다
-- 연산자 타입 호환성: trait이 해당 타입 쌍을 지원하지 않으면 에러
+- 연산자 타입 호환성: 맵에 해당 (연산자, 타입 쌍) 등록이 없으면 에러
 - 함수 타입 추론: 시그니처의 타입 변수를 인자 순서대로(좌→우) 해소한다. 실제 인자 타입과 시그니처의 타입 표현식을 대조하여 타입 변수를 바인딩하고, 해소된 결과를 이후 파라미터와 반환 타입에 전파한다. lambda 인자의 경우, 해소된 타입 변수에서 lambda params의 타입을 결정하고, body의 반환 타입이 시그니처와 일치하는지 검증한다
-- optional 필드: `optional(T)`로 취급한다 (일급 타입 표현식). null에 대한 trait이 없으면 직접 연산은 에러. 함수(coalesce 등)로 명시적 처리 필요
+- optional 필드: `optional(T)`로 취급한다 (일급 타입 표현식). null에 대한 연산자 등록이 없으면 직접 연산은 에러. 함수(coalesce 등)로 명시적 처리 필요
 - 타입 정의 없는 커스텀 타입: 해당 타입이 연산에 참여하면 에러
 
 모든 문제를 수집하여 diagnostic 목록으로 반환한다. 첫 에러에서 멈추지 않는다.
@@ -53,9 +53,8 @@ AST의 정합성을 실행 전에 검증하는 정적 분석기. schema를 기�
 
 - [[ast]] - validator의 입력
 - [[schema]] - context schema를 입력으로 받아 정적 검증 범위를 확장한다
-- [[trait]] - trait의 반환 타입 정보를 사용하여 표현식의 타입을 추론한다
 - [[type-system]] - type의 구조 정보를 사용하여 구조체 타입의 필드 접근을 검증한다
-- [[evaluator]] - validator를 통과한 AST를 평가한다
+- [[operator]] - (연산자, 타입 쌍)으로 맵에서 returnType을 조회하여 타입을 추론한다
 - [[function]] - 함수 레지스트리를 주입받아 함수 존재 여부, 인자 수를 검증하고, 시그니처 기반으로 타입 변수를 해소하여 인자 타입과 반환 타입을 추론한다
 - [[conversion]] - 형변환 레지스트리를 주입받아 명시적 형변환의 타입을 추론한다
-- [[operator]] - 연산자의 구조적 유효성을 검증한다
+- [[evaluator]] - validator를 통과한 AST를 평가한다

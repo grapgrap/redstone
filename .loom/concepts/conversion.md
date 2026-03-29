@@ -1,6 +1,6 @@
 # Conversion
 
-타입 간 변환을 정의하는 구조적 계약. trait과 동일한 패턴으로 (소스 타입, 타겟 타입) 쌍을 등록하며, 별도 레지스트리로 관리된다.
+타입 간 변환을 정의하는 구조적 계약. (소스 타입, 타겟 타입) 쌍으로 등록되며, 별도 레지스트리로 관리된다.
 
 ## 목적
 
@@ -8,25 +8,36 @@
 
 ### 핵심 시나리오
 
-- `{ type: "conversion", name: "toDate", operand: expr }`처럼 conversion 노드로 datetime → date 변환을 표현한다
+- `{ type: "conversion", name: "toDate", source: expr }`처럼 conversion 노드로 datetime → date 변환을 표현한다
 - validator는 형변환 레지스트리에서 소스 타입을 확인하여 타입 오류를 정적으로 검출한다
-- 새로운 형변환을 추가하려면 ConversionDefinition을 정의하고 레지스트리에 등록한다
+- 새로운 형변환을 추가하려면 선언과 구현을 정의하고 레지스트리에 등록한다
 
 ## 동작 원리
 
 ### 역할
 
-- ConversionDefinition은 Declaration(포팅 계약)과 Implementation(플랫폼 구현)으로 구성된다:
-  - **Declaration**: `name`(선택적), `targetType` — JSON-직렬화 가능한 포팅 계약
-  - **Implementation**: `convert` — 플랫폼별 변환 함수
-- ConversionRegistry: (소스 타입, 타겟 타입) 쌍으로 등록·조회하는 저장소. 이름 기반 조회도 지원
-- conversion 노드: AST에서 독립 노드 타입으로 표현된다 (`{ type: "conversion", name: "toDate", operand: expr }`). `operand`는 단일 표현식 필드이며, 형변환이 항상 인자 1개라는 제약이 AST 구조에 녹아 있다
+- 선언(Declaration): 포팅 계약. JSON-직렬화 가능 — `name`, `returnType`
+- 구현(Implementation): 플랫폼별 변환 함수
+- 레지스트리: (소스 타입, 타겟 타입) 쌍으로 등록·조회하는 저장소. 이름 기반 조회도 지원
+- conversion 노드: AST에서 독립 노드 타입으로 표현된다. `source`는 단일 표현식 필드이며, 형변환이 항상 인자 1개라는 제약이 AST 구조에 녹아 있다
+
+### 선언 구조
+
+형변환의 선언은 통일 프레임을 따른다:
+
+- **name**: 형변환 이름 (e.g., `toDate`)
+- **source**: 변환 대상 (소스 타입)
+- **returnType**: 반환 타입 (타겟 타입)
+
+### 다형성
+
+동일한 타겟 타입에 대해 서로 다른 소스 타입의 변환이 개별 등록된다. (소스 타입, 타겟 타입) 쌍으로 구현을 선택한다. 연산자의 (이름, 타입 조합) 디스패치와 유사한 구조이다.
 
 ### 핵심 동작
 
-- 등록: `conversions.register(sourceType, definitions[])` — 소스 타입에 대한 변환 배열을 등록
+- 등록: 소스 타입에 대한 변환 배열을 등록
 - evaluator: conversion 노드를 만나면 형변환 레지스트리에서 이름으로 조회하여 실행한다
-- validator: conversion 노드의 operand 타입이 소스 타입과 일치하는지 검증하고, 반환 타입을 추론한다
+- validator: conversion 노드의 source 타입이 소스 타입과 일치하는지 검증하고, returnType을 추론한다
 
 ## 트레이드오프
 
@@ -35,7 +46,7 @@
 
 ## 관련 컨셉
 
-- [[trait]] - 동일한 구조적 계약 패턴을 연산자에 적용한다
 - [[type-system]] - 소스 타입과 타겟 타입을 정의한다
 - [[evaluator]] - 형변환 레지스트리를 주입받아 명시적 형변환을 실행한다
-- [[validator]] - 형변환 레지스트리를 주입받아 형변환의 소스 타입과 반환 타입을 추론한다
+- [[validator]] - 형변환 레지스트리를 주입받아 형변환의 소스 타입과 returnType을 추론한다
+- [[operator]] - 연산자와 유사한 타입 쌍 기반 디스패치 구조를 가진다
