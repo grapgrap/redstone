@@ -93,8 +93,8 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/ 하위 모든 .ts 파일 삭제 (50개)
-- [ ] 빈 src/ 디렉토리 구조 유지
+- [x] src/ 하위 모든 .ts 파일 삭제 (50개)
+- [x] 빈 src/ 디렉토리 구조 유지
 
 ### 1. 기반 — 타입 시스템 + AST 모델
 
@@ -112,15 +112,15 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/type-system/model.ts — Value, ValueType, ScalarValue, StructuredValue, ContainerValue, TypeDefinition, TypeRegistry 인터페이스
-- [ ] src/type-system/type-expression.ts — TypeExpression 인터페이스, typeVar, arrayOf, optional, lambda 헬퍼
-- [ ] src/type-system/constants.ts — NULL_VALUE, TRUE_VALUE, FALSE_VALUE
-- [ ] src/type-system/registry.ts — createTypeRegistry 구현
-- [ ] src/type-system/builtins.ts — 10개 내장 타입 등록 (string, number, boolean, null, datetime, date, time, currency, array, object)
-- [ ] src/type-system/index.ts — public exports
-- [ ] src/ast/model.ts — 데이터 노드(literal, identifier, access, index), 동작 노드(operator: operands, function: parameters, conversion: source), 보조 노드(lambda), Expression union
-- [ ] src/ast/guards.ts — isScalarLiteral (TypeRegistry 기반)
-- [ ] src/ast/index.ts — public exports
+- [x] src/type-system/model.ts — Value, ValueType, ScalarValue, StructuredValue, ContainerValue, TypeDefinition, TypeRegistry 인터페이스
+- [x] src/type-system/type-expression.ts — TypeExpression 인터페이스, typeVar, arrayOf, optional, lambda 헬퍼
+- [x] src/type-system/constants.ts — NULL_VALUE, TRUE_VALUE, FALSE_VALUE
+- [x] src/type-system/registry.ts — createTypeRegistry 구현
+- [x] src/type-system/builtins.ts — 10개 내장 타입 등록 (string, number, boolean, null, datetime, date, time, currency, array, object)
+- [x] src/type-system/index.ts — public exports
+- [x] src/ast/model.ts — 데이터 노드(literal, identifier, access, index), 동작 노드(operator: operands, function: parameters, conversion: source), 보조 노드(lambda), Expression union
+- [x] src/ast/guards.ts — isScalarLiteral (TypeRegistry 기반)
+- [x] src/ast/index.ts — public exports
 
 ### 2. 동작 선언 + 레지스트리
 
@@ -140,18 +140,18 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/operator/model.ts — OperatorDeclaration (operator/operands/returnType), OperatorDefinition (Declaration + Implementation), OperatorRegistry 인터페이스
-- [ ] src/operator/registry.ts — createOperatorRegistry (타입 쌍 디스패치, 부분 매칭)
-- [ ] src/operator/builtins.ts — 산술, 비교, 논리, 동등, 교차타입(currency*number 등), contains
-- [ ] src/operator/index.ts
-- [ ] src/function/model.ts — FunctionDeclaration (name/signature with returnType), FunctionDefinition, FunctionRegistry 인터페이스
-- [ ] src/function/registry.ts — createFunctionRegistry
-- [ ] src/function/builtins.ts — filter, map, sum, any, every, coalesce
-- [ ] src/function/index.ts
-- [ ] src/conversion/model.ts — ConversionDeclaration (name/source/returnType), ConversionDefinition, ConversionRegistry 인터페이스
-- [ ] src/conversion/registry.ts — createConversionRegistry
-- [ ] src/conversion/builtins.ts — DatetimeToDate, DatetimeToTime
-- [ ] src/conversion/index.ts
+- [x] src/operator/model.ts — OperatorDeclaration (operator/operands/returnType), OperatorDefinition (Declaration + Implementation), OperatorRegistry 인터페이스
+- [x] src/operator/registry.ts — createOperatorRegistry (타입 쌍 디스패치, 부분 매칭)
+- [x] src/operator/builtins.ts — 산술, 비교, 논리, 동등, 교차타입(currency*number 등), contains
+- [x] src/operator/index.ts
+- [x] src/function/model.ts — FunctionDeclaration (name/signature with returnType), FunctionDefinition, FunctionRegistry 인터페이스
+- [x] src/function/registry.ts — createFunctionRegistry
+- [x] src/function/builtins.ts — filter, map, sum, any, every, coalesce
+- [x] src/function/index.ts
+- [x] src/conversion/model.ts — ConversionDeclaration (name/source/returnType), ConversionDefinition, ConversionRegistry 인터페이스
+- [x] src/conversion/registry.ts — createConversionRegistry
+- [x] src/conversion/builtins.ts — DatetimeToDate, DatetimeToTime
+- [x] src/conversion/index.ts
 
 ### 3. 입력 — 스키마 + 컨텍스트
 
@@ -168,12 +168,12 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/schema/model.ts — ContextSchema, ScalarSchemaField, EnumSchemaField, ArraySchemaField, ObjectSchemaField
-- [ ] src/schema/resolve.ts — fieldToType, findField
-- [ ] src/schema/index.ts
-- [ ] src/context/model.ts — Context 인터페이스
-- [ ] src/context/context.ts — createContext, 스코프 생성/탐색
-- [ ] src/context/index.ts
+- [x] src/schema/model.ts — ContextSchema, ScalarSchemaField, EnumSchemaField, ArraySchemaField, ObjectSchemaField
+- [x] src/schema/resolve.ts — fieldToType, findField
+- [x] src/schema/index.ts
+- [x] src/context/model.ts — Context 인터페이스
+- [x] src/context/context.ts — createContext, 스코프 생성/탐색
+- [x] src/context/index.ts
 
 ### 4. 소비자 — Validator
 
@@ -189,10 +189,10 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/validator/model.ts — Diagnostic (category, message, node)
-- [ ] src/validator/validator.ts — validate 함수, 구조 검증
-- [ ] src/validator/infer.ts — infer 함수, 타입 추론 + 타입 변수 해소
-- [ ] src/validator/index.ts
+- [x] src/validator/model.ts — Diagnostic (category, message, node)
+- [x] src/validator/validator.ts — validate 함수, 구조 검증
+- [x] src/validator/infer.ts — infer 함수, 타입 추론 + 타입 변수 해소
+- [x] src/validator/index.ts
 
 ### 5. 소비자 — Evaluator
 
@@ -208,9 +208,9 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/evaluator/model.ts — Result<T>, Success, Failure, EvaluationError, success/failure 헬퍼
-- [ ] src/evaluator/evaluator.ts — evaluate 함수, 노드별 핸들러
-- [ ] src/evaluator/index.ts
+- [x] src/evaluator/model.ts — Result<T>, Success, Failure, EvaluationError, success/failure 헬퍼
+- [x] src/evaluator/evaluator.ts — evaluate 함수, 노드별 핸들러
+- [x] src/evaluator/index.ts
 
 ### 6. 통합 — Public API + 테스트
 
@@ -227,11 +227,11 @@ src/
 
 #### 세부 작업 목록
 
-- [ ] src/registries.ts — Registries 인터페이스, createRegistries
-- [ ] src/builtins.ts — registerBuiltins (전체 빌트인 일괄 등록)
-- [ ] src/index.ts — Public API exports
-- [ ] src/__tests__/integration-evaluator.test.ts — 리터럴, 참조, 연산자, 함수, 형변환 시나리오
-- [ ] src/__tests__/integration-validator.test.ts — 구조 검증, 타입 추론, diagnostic 수집 시나리오
+- [x] src/registries.ts — Registries 인터페이스, createRegistries
+- [x] src/builtins.ts — registerBuiltins (전체 빌트인 일괄 등록)
+- [x] src/index.ts — Public API exports
+- [x] src/__tests__/integration-evaluator.test.ts — 리터럴, 참조, 연산자, 함수, 형변환 시나리오
+- [x] src/__tests__/integration-validator.test.ts — 구조 검증, 타입 추론, diagnostic 수집 시나리오
 
 ## 검증
 
