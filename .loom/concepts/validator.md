@@ -1,61 +1,43 @@
 # Validator
 
-AST의 정합성을 실행 전에 검증하는 정적 분석기. schema를 기반으로 구조 검증과 타입 검증을 수행한다.
+context 데이터가 schema를 준수하는지 검증하는 데이터 검증기.
 
 ## 목적
 
-사람이 만든 AST의 오류를 실행 전에 모두 찾아내어 한 번에 보여준다.
+evaluator에 전달되는 context 데이터가 schema가 기술하는 형태와 일치하는지 실행 전에 확인한다.
 
 ### 핵심 시나리오
 
-- AST를 평가하기 전에 validate하면, 모든 문제를 diagnostic 목록으로 받는다
-- 함수 레지스트리를 주입받아, 미등록 함수와 인자 수 불일치를 검증한다
-- 형변환 레지스트리를 주입받아, 명시적 형변환의 존재 여부와 인자 타입을 검증한다
-- schema를 기반으로 표현식 전체의 타입을 추론하여 타입 수준 오류를 검증한다
-- 모든 문제가 한 번에 수집되어, 사용자가 문제를 일괄 수정할 수 있다
+- context 데이터를 schema에 대해 validate하면, 모든 불일치를 diagnostic 목록으로 받는다
+- 필수 필드 누락, 타입 불일치, 중첩 구조 오류를 한 번에 수집한다
+- typecheck와 validate를 모두 통과하면, evaluator가 타입 불일치 없이 평가할 수 있다
 
 ## 동작 원리
 
 ### 역할
 
-- diagnostic: 개별 문제를 카테고리 + 위치 + 맥락으로 표현한다
-- AST 순회: 노드 트리를 탐색하며 구조 검증과 타입 추론을 수행한다
+- diagnostic: 개별 불일치를 카테고리 + 위치 + 맥락으로 표현한다
+- schema 순회: schema의 필드를 탐색하며 context 데이터를 대조한다
 
 ### 핵심 동작
 
-**구조 검증**:
-- 노드 구조 검증: 필수 필드 존재, 노드 타입 형태
-- 연산자 검증: 피연산자 수, 알 수 없는 연산자
-- access 검증: object가 유효한 표현식인지, property가 문자열인지
-- index 검증: object와 index가 유효한 표현식인지
-- 함수 검증: 레지스트리 존재 여부, 인자 수
-- 형변환 검증: conversion 노드의 이름이 형변환 레지스트리에 등록되어 있는지 확인. 인자 1개 제약은 AST 구조(`source` 단일 필드)가 강제
-- lambda 검증: params가 유효한 identifier인지, body가 유효한 표현식인지
+- 필수 필드 존재 여부: schema에 선언된 필수(non-optional) 필드가 context에 존재하는지
+- 값 타입 일치: context 값의 type이 schema가 선언한 타입과 일치하는지
+- enum 값 일치: enum 필드의 값이 허용된 값 목록에 포함되는지
+- 중첩 object: 재귀적으로 하위 필드를 검증한다
+- 중첩 array: 배열의 각 요소가 elementType을 준수하는지 검증한다
+- optional 필드: 값이 없거나(context에 미존재) null이면 통과. 존재하면 타입이 일치해야 한다
 
-**타입 검증**:
-- 타입 추론: 리프(schema, 리터럴) → access/index(구조 탐색) → 연산자(returnType 조회) → 함수(시그니처 기반 추론) 순으로 각 노드의 타입을 추론한다
-- identifier 해석 검증: schema에 없는 이름이면 에러
-- access 타입 검증: object의 타입에 따라 context schema 또는 type 정의에서 property의 존재와 타입을 조회한다
-- 연산자 타입 호환성: 레지스트리에 해당 (연산자, 타입 쌍) 등록이 없으면 에러
-- 함수 타입 추론: 시그니처의 타입 변수를 인자 순서대로(좌→우) 해소한다. 실제 인자 타입과 시그니처의 타입 표현식을 대조하여 타입 변수를 바인딩하고, 해소된 결과를 이후 파라미터와 반환 타입에 전파한다. lambda 인자의 경우, 해소된 타입 변수에서 lambda params의 타입을 결정하고, body의 반환 타입이 시그니처와 일치하는지 검증한다
-- optional 필드: `optional(T)`로 취급한다 (일급 타입 표현식). null에 대한 연산자 등록이 없으면 직접 연산은 에러. 함수(coalesce 등)로 명시적 처리 필요
-- 타입 정의 없는 커스텀 타입: 해당 타입이 연산에 참여하면 에러
-
-모든 문제를 수집하여 diagnostic 목록으로 반환한다. 첫 에러에서 멈추지 않는다.
+모든 불일치를 수집하여 diagnostic 목록으로 반환한다. 첫 에러에서 멈추지 않는다.
 
 ## 트레이드오프
 
-- context 데이터 자체에 의존하는 에러(런타임 값에 따른 분기)는 validator의 범위가 아니다. 이것은 [[evaluator]]의 책임이다
-- 타입 내로잉은 지원하지 않는다. null 처리는 함수에 위임한다. 내로잉은 general union 논의 시 재개한다
-- 코어는 타입 안전성에 엄격하다. 비전공자에 대한 접근성은 UI, 입력기 등 주변 시스템이 보완한다
+- validator는 schema만 필요하다. Value가 자체적으로 type 필드를 가지므로, TypeRegistry 없이 스키마 대조가 가능하다
+- AST의 정합성은 validator의 범위가 아니다. 이것은 [[typechecker]]의 책임이다
 
 ## 관련 컨셉
 
-- [[ast]] - validator의 입력
-- [[schema]] - context schema를 입력으로 받아 정적 검증 범위를 확장한다
-- [[type-system]] - type의 구조 정보를 사용하여 구조체 타입의 필드 접근을 검증한다
-- [[operator]] - (연산자, 타입 쌍)으로 레지스트리에서 returnType을 조회하여 타입을 추론한다
-- [[function]] - 함수 레지스트리를 주입받아 함수 존재 여부, 인자 수를 검증하고, 시그니처 기반으로 타입 변수를 해소하여 인자 타입과 반환 타입을 추론한다
-- [[conversion]] - 형변환 레지스트리를 주입받아 명시적 형변환의 타입을 추론한다
-- [[evaluator]] - 같은 AST와 레지스트리를 소비하는 독립적인 소비자. 실행 순서 의존 없음
-- [[registry]] - 동작의 Declaration을 조회하여 타입을 추론한다
+- [[schema]] - validator의 기준. 형태를 기술하는 기술서
+- [[context]] - validator의 검증 대상. 데이터 환경
+- [[typechecker]] - AST를 검증하는 독립적인 소비자
+- [[evaluator]] - validator를 통과한 context를 입력으로 받는 소비자

@@ -1,4 +1,2 @@
-export type { DiagnosticCategory, Diagnostic } from "./model.js";
-export type { ValidatorDependencies } from "./validator.js";
+export type { ValidationDiagnosticCategory, ValidationDiagnostic } from "./model.js";
 export { validate } from "./validator.js";
-export { infer } from "./infer.js";

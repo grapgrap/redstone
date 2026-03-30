@@ -20,15 +20,6 @@ function setup() {
   return registries;
 }
 
-function deps(registries: Registries) {
-  return {
-    typeRegistry: registries.types,
-    operatorRegistry: registries.operators,
-    functionRegistry: registries.functions,
-    conversionRegistry: registries.conversions,
-  };
-}
-
 const emptyContext = createContext({});
 
 // ---- AST builders ----
@@ -116,7 +107,7 @@ describe("Integration: Evaluator", () => {
     it("evaluates number literal", async () => {
       const registries = setup();
       const expr = num(42);
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(42));
@@ -126,7 +117,7 @@ describe("Integration: Evaluator", () => {
     it("evaluates string literal", async () => {
       const registries = setup();
       const expr = str("hello");
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(strVal("hello"));
@@ -136,7 +127,7 @@ describe("Integration: Evaluator", () => {
     it("evaluates boolean literal", async () => {
       const registries = setup();
       const expr = bool(true);
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(boolVal(true));
@@ -146,7 +137,7 @@ describe("Integration: Evaluator", () => {
     it("evaluates null literal", async () => {
       const registries = setup();
       const expr = nullLit();
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(NULL_VALUE);
@@ -156,7 +147,7 @@ describe("Integration: Evaluator", () => {
     it("evaluates currency literal", async () => {
       const registries = setup();
       const expr = currency(1000, "KRW");
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(currVal(1000, "KRW"));
@@ -172,7 +163,7 @@ describe("Integration: Evaluator", () => {
       const registries = setup();
       const ctx = createContext({ price: numVal(100) });
       const expr = ident("price");
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(100));
@@ -192,7 +183,7 @@ describe("Integration: Evaluator", () => {
         },
       });
       const expr = access(ident("user"), "name");
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(strVal("Kim"));
@@ -202,7 +193,7 @@ describe("Integration: Evaluator", () => {
     it("returns null for unknown identifier", async () => {
       const registries = setup();
       const expr = ident("unknown");
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(NULL_VALUE);
@@ -213,7 +204,7 @@ describe("Integration: Evaluator", () => {
       const registries = setup();
       const ctx = createContext({ x: NULL_VALUE });
       const expr = access(ident("x"), "prop");
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(NULL_VALUE);
@@ -224,7 +215,7 @@ describe("Integration: Evaluator", () => {
       const registries = setup();
       const ctx = createContext({ price: currVal(500, "USD") });
       const expr = access(ident("price"), "amount");
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(500));
@@ -235,7 +226,7 @@ describe("Integration: Evaluator", () => {
       const registries = setup();
       const ctx = createContext({ price: currVal(500, "USD") });
       const expr = access(ident("price"), "code");
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(strVal("USD"));
@@ -250,7 +241,7 @@ describe("Integration: Evaluator", () => {
     it("adds two numbers: 1 + 2 = 3", async () => {
       const registries = setup();
       const expr = op("+", num(1), num(2));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(3));
@@ -260,7 +251,7 @@ describe("Integration: Evaluator", () => {
     it("subtracts two numbers: 10 - 3 = 7", async () => {
       const registries = setup();
       const expr = op("-", num(10), num(3));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(7));
@@ -270,7 +261,7 @@ describe("Integration: Evaluator", () => {
     it("multiplies two numbers: 4 * 5 = 20", async () => {
       const registries = setup();
       const expr = op("*", num(4), num(5));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(20));
@@ -280,7 +271,7 @@ describe("Integration: Evaluator", () => {
     it("divides two numbers: 10 / 3 ≈ 3.333", async () => {
       const registries = setup();
       const expr = op("/", num(10), num(3));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value.type).toBe("number");
@@ -293,7 +284,7 @@ describe("Integration: Evaluator", () => {
     it("computes modulo: 10 % 3 = 1", async () => {
       const registries = setup();
       const expr = op("%", num(10), num(3));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(1));
@@ -303,7 +294,7 @@ describe("Integration: Evaluator", () => {
     it("fails on division by zero", async () => {
       const registries = setup();
       const expr = op("/", num(10), num(0));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.message).toContain("Division by zero");
@@ -318,7 +309,7 @@ describe("Integration: Evaluator", () => {
     it("5 > 3 is true", async () => {
       const registries = setup();
       const expr = op(">", num(5), num(3));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -328,7 +319,7 @@ describe("Integration: Evaluator", () => {
     it("5 == 5 is true", async () => {
       const registries = setup();
       const expr = op("==", num(5), num(5));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -338,7 +329,7 @@ describe("Integration: Evaluator", () => {
     it("5 != 3 is true", async () => {
       const registries = setup();
       const expr = op("!=", num(5), num(3));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -348,7 +339,7 @@ describe("Integration: Evaluator", () => {
     it('"abc" < "def" is true', async () => {
       const registries = setup();
       const expr = op("<", str("abc"), str("def"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -358,7 +349,7 @@ describe("Integration: Evaluator", () => {
     it("currency comparison same code: USD(100) > USD(50) is true", async () => {
       const registries = setup();
       const expr = op(">", currency(100, "USD"), currency(50, "USD"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -368,7 +359,7 @@ describe("Integration: Evaluator", () => {
     it("currency comparison different code fails", async () => {
       const registries = setup();
       const expr = op(">", currency(100, "USD"), currency(50, "EUR"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.message).toContain("Currency code mismatch");
@@ -383,7 +374,7 @@ describe("Integration: Evaluator", () => {
     it("true and true is true", async () => {
       const registries = setup();
       const expr = op("and", bool(true), bool(true));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -395,7 +386,7 @@ describe("Integration: Evaluator", () => {
       // The second operand would cause an error if evaluated (unknown function)
       // but it should never be reached due to short-circuit
       const expr = op("and", bool(false), bool(true));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(FALSE_VALUE);
@@ -405,7 +396,7 @@ describe("Integration: Evaluator", () => {
     it("true or anything is true (short-circuit)", async () => {
       const registries = setup();
       const expr = op("or", bool(true), bool(false));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -415,7 +406,7 @@ describe("Integration: Evaluator", () => {
     it("false or true is true", async () => {
       const registries = setup();
       const expr = op("or", bool(false), bool(true));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -425,7 +416,7 @@ describe("Integration: Evaluator", () => {
     it("not true is false", async () => {
       const registries = setup();
       const expr = op("not", bool(true));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(FALSE_VALUE);
@@ -435,7 +426,7 @@ describe("Integration: Evaluator", () => {
     it("not null is true (null is falsy)", async () => {
       const registries = setup();
       const expr = op("not", nullLit());
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -445,7 +436,7 @@ describe("Integration: Evaluator", () => {
     it("null and true is false", async () => {
       const registries = setup();
       const expr = op("and", nullLit(), bool(true));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(FALSE_VALUE);
@@ -455,7 +446,7 @@ describe("Integration: Evaluator", () => {
     it("null or true is true", async () => {
       const registries = setup();
       const expr = op("or", nullLit(), bool(true));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -470,7 +461,7 @@ describe("Integration: Evaluator", () => {
     it('concatenates strings: "hello" + " world" = "hello world"', async () => {
       const registries = setup();
       const expr = op("+", str("hello"), str(" world"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(strVal("hello world"));
@@ -480,7 +471,7 @@ describe("Integration: Evaluator", () => {
     it('"hello world" contains "world" is true', async () => {
       const registries = setup();
       const expr = op("contains", str("hello world"), str("world"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -495,7 +486,7 @@ describe("Integration: Evaluator", () => {
     it("adds same-currency values: USD(100) + USD(50) = USD(150)", async () => {
       const registries = setup();
       const expr = op("+", currency(100, "USD"), currency(50, "USD"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(currVal(150, "USD"));
@@ -505,7 +496,7 @@ describe("Integration: Evaluator", () => {
     it("multiplies currency by number: USD(100) * 2 = USD(200)", async () => {
       const registries = setup();
       const expr = op("*", currency(100, "USD"), num(2));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(currVal(200, "USD"));
@@ -515,7 +506,7 @@ describe("Integration: Evaluator", () => {
     it("divides currency by currency: USD(100) / USD(50) = 2", async () => {
       const registries = setup();
       const expr = op("/", currency(100, "USD"), currency(50, "USD"));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(2));
@@ -533,7 +524,7 @@ describe("Integration: Evaluator", () => {
         arr: arrayValue(numVal(1), numVal(2), numVal(3)),
       });
       const expr = fn("sum", ident("arr"));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(6));
@@ -547,7 +538,7 @@ describe("Integration: Evaluator", () => {
       });
       // filter(arr, x => x > 2)
       const expr = fn("filter", ident("arr"), lambda(["x"], op(">", ident("x"), num(2))));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(arrayValue(numVal(3), numVal(4)));
@@ -560,7 +551,7 @@ describe("Integration: Evaluator", () => {
         arr: arrayValue(numVal(1), numVal(2), numVal(3)),
       });
       const expr = fn("map", ident("arr"), lambda(["x"], op("*", ident("x"), num(2))));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(arrayValue(numVal(2), numVal(4), numVal(6)));
@@ -573,7 +564,7 @@ describe("Integration: Evaluator", () => {
         arr: arrayValue(numVal(1), numVal(2), numVal(3)),
       });
       const expr = fn("any", ident("arr"), lambda(["x"], op(">", ident("x"), num(2))));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -586,7 +577,7 @@ describe("Integration: Evaluator", () => {
         arr: arrayValue(numVal(1), numVal(2), numVal(3)),
       });
       const expr = fn("every", ident("arr"), lambda(["x"], op(">", ident("x"), num(0))));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -596,7 +587,7 @@ describe("Integration: Evaluator", () => {
     it("coalesce(null, 42) = 42", async () => {
       const registries = setup();
       const expr = fn("coalesce", nullLit(), num(42));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(42));
@@ -606,7 +597,7 @@ describe("Integration: Evaluator", () => {
     it("coalesce(10, 42) = 10", async () => {
       const registries = setup();
       const expr = fn("coalesce", num(10), num(42));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(10));
@@ -624,7 +615,7 @@ describe("Integration: Evaluator", () => {
         dt: { type: "datetime", value: "2024-01-15T10:30:00Z" },
       });
       const expr = conversion("toDate", ident("dt"));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual({
@@ -640,7 +631,7 @@ describe("Integration: Evaluator", () => {
         dt: { type: "datetime", value: "2024-01-15T10:30:00Z" },
       });
       const expr = conversion("toTime", ident("dt"));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual({
@@ -661,7 +652,7 @@ describe("Integration: Evaluator", () => {
         arr: arrayValue(numVal(10), numVal(20), numVal(30)),
       });
       const expr = index(ident("arr"), num(1));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(numVal(20));
@@ -674,7 +665,7 @@ describe("Integration: Evaluator", () => {
         arr: arrayValue(numVal(10), numVal(20), numVal(30)),
       });
       const expr = index(ident("arr"), num(10));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(NULL_VALUE);
@@ -693,7 +684,7 @@ describe("Integration: Evaluator", () => {
         b: arrayValue(numVal(1), numVal(2), numVal(3)),
       });
       const expr = op("==", ident("a"), ident("b"));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -707,7 +698,7 @@ describe("Integration: Evaluator", () => {
         b: arrayValue(numVal(1), numVal(2), numVal(3)),
       });
       const expr = op("!=", ident("a"), ident("b"));
-      const result = await evaluate(expr, ctx, deps(registries));
+      const result = await evaluate(expr, ctx, registries);
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.value).toEqual(TRUE_VALUE);
@@ -716,29 +707,28 @@ describe("Integration: Evaluator", () => {
   });
 
   // ============================================================
-  // 12. Error Propagation
+  // 12. Runtime Errors
   // ============================================================
-  describe("Error Propagation", () => {
-    it("unknown function returns failure", async () => {
+  describe("Runtime Errors", () => {
+    it("division by zero returns failure", async () => {
       const registries = setup();
-      const expr = fn("nonexistent", num(1));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const expr = op("/", num(10), num(0));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.category).toBe("resolution");
-        expect(result.error.message).toContain("Unknown function");
+        expect(result.error.category).toBe("runtime");
+        expect(result.error.message).toContain("Division by zero");
       }
     });
 
-    it("unknown operator types returns failure", async () => {
+    it("heterogeneous currency operation returns failure", async () => {
       const registries = setup();
-      // Trying to add a boolean and a number - no such operator registered
-      const expr = op("+", bool(true), num(1));
-      const result = await evaluate(expr, emptyContext, deps(registries));
+      const expr = op("+", currency(100, "USD"), currency(50, "EUR"));
+      const result = await evaluate(expr, emptyContext, registries);
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.category).toBe("resolution");
-        expect(result.error.message).toContain("No operator");
+        expect(result.error.category).toBe("runtime");
+        expect(result.error.message).toContain("Currency code mismatch");
       }
     });
   });

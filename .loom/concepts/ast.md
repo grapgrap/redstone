@@ -51,7 +51,7 @@
 ## 관련 컨셉
 
 - [[schema]] - 스키마가 타입으로 데이터의 형태를 기술하듯, AST는 동작으로 연산의 의도를 기술한다
-- [[validator]] - AST의 구조적 정합성을 검증한다
+- [[typechecker]] - AST의 구조적 정합성을 검증한다
 - [[evaluator]] - AST를 입력받아 평가한다
 - [[type-system]] - 데이터 노드의 리터럴이 표현하는 값의 종류를 정의한다
 - [[context]] - identifier 노드가 해석되는 데이터 환경

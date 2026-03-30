@@ -37,10 +37,11 @@
 
 ### 소비자
 
-- [[validator]] — AST의 정합성을 검증하는 정적 분석기. 타입 전이를 추적한다
-- [[evaluator]] — AST를 컨텍스트에 대해 평가하는 실행기. 값을 연산한다
+- [[typechecker]] — AST의 정합성을 검증하는 정적 분석기. 타입 전이를 추적한다
+- [[validator]] — context 데이터가 schema를 준수하는지 검증하는 데이터 검증기
+- [[evaluator]] — AST를 컨텍스트에 대해 평가하는 실행기. 유효한 입력을 전제하고 값을 연산한다
 
-validator와 evaluator는 실행상 독립적인 소비자이다. 같은 AST와 레지스트리를 소비하지만 서로의 실행에 의존하지 않는다.
+세 소비자는 실행상 독립적이다. 같은 입력(AST, schema, registries, context)을 각자의 관점에서 소비하지만, 서로의 실행에 의존하지 않는다. evaluator는 typecheck와 validate의 통과를 계약으로 전제한다.
 
 ## 관계
 
@@ -49,10 +50,10 @@ validator와 evaluator는 실행상 독립적인 소비자이다. 같은 AST와 
                            │
                    ┌───────┴───────┐
                    ▼               ▼
-               validator       evaluator ◀──주입── context
-              (diagnostic)    (Result)
-                   │         ┌───┬─┴──────────┐
-              ┌────┤         ▼   │        ▼   ▼
+              typechecker      evaluator ◀──주입── context
+              (diagnostic)    (Result)                │
+                   │         ┌───┬─┴──────────┐      │
+              ┌────┤         ▼   │        ▼   ▼      │
               │    │     operator │   function conversion
               │    │         │   │        │       │
               │    │         │   │        │       │
@@ -60,22 +61,29 @@ validator와 evaluator는 실행상 독립적인 소비자이다. 같은 AST와 
               │    │         ▲             │       │
               │    │         └─────────────┘       │
               │    │                               │
-              │    └──────── 주입 ─── validator ◀───┘
+              │    └──────── 주입 ─── typechecker ◀─┘
               │
               └──────── 검증 ──▶ operator
+
+validator ◀── context + schema ──▶ (diagnostic)
 
 access/index: ast의 별도 노드 타입. operator와 분리
               access — object(표현식) + property(문자열). uniform access: context 탐색과 type 필드 접근을 동일하게 처리
               index  — object(표현식) + index(표현식)
 
 conversion: (소스 타입, 타겟 타입) 쌍으로 관리. 별도 레지스트리(ConversionRegistry)
-            evaluator와 validator가 형변환 레지스트리를 직접 주입받아 명시적 형변환을 조회
+            evaluator와 typechecker가 형변환 레지스트리를 직접 주입받아 명시적 형변환을 조회
 
-schema: context ──기술──▶ context schema ──주입──▶ validator
+schema: context ──기술──▶ context schema ──주입──▶ typechecker
         schema는 type을 구성체로 사용한다 (schema → type 단방향 참조)
         type은 schema 없이도 존재한다
-        validator ──타입 추론──▶ 연산자 (returnType 조회)
-                               ▶ function 시그니처 (타입 변수 해소)
-                               ▶ conversion (returnType 추론)
+        typechecker ──타입 추론──▶ 연산자 (returnType 조회)
+                                  ▶ function 시그니처 (타입 변수 해소)
+                                  ▶ conversion (returnType 추론)
         function 시그니처: typeParameters + parameters + returnType. 타입 표현식 3종(타입 참조, 매개변수화, 람다)
+
+3단계 처리:
+        typecheck(expression, schema, registries) → Diagnostic[]
+        validate(context, schema)                 → Diagnostic[]
+        evaluate(expression, context, registries) → Result
 ```

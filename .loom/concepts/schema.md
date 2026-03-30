@@ -38,5 +38,6 @@
 ## 관련 컨셉
 
 - [[context]] - context schema가 형태를 기술하는 대상
-- [[validator]] - context schema를 입력으로 받아 정적 검증을 수행한다
+- [[typechecker]] - context schema를 입력으로 받아 타입 추론을 수행한다
+- [[validator]] - context 데이터가 schema를 준수하는지 검증한다
 - [[type-system]] - 스키마는 타입이라는 어휘로 형태를 기술한다. 타입은 스키마 없이도 존재한다

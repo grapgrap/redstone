@@ -47,5 +47,5 @@
 - [[operator]] — OperatorRegistry가 (연산자, 타입 쌍)으로 구현을 보관한다
 - [[function]] — FunctionRegistry가 함수 시그니처와 구현을 보관한다
 - [[conversion]] — ConversionRegistry가 (소스, 타겟) 쌍으로 변환을 보관한다
-- [[validator]] — Declaration을 조회하여 타입을 추론한다
+- [[typechecker]] — Declaration을 조회하여 타입을 추론한다
 - [[evaluator]] — Implementation을 조회하여 값을 산출한다

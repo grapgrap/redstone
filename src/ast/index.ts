@@ -9,5 +9,3 @@ export type {
   ConversionNode,
   LambdaNode,
 } from "./model.js";
-
-export { isScalarLiteral } from "./guards.js";

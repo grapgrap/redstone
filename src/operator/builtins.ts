@@ -64,12 +64,10 @@ function assertSameCurrency(a: CurrencyValue["value"], b: CurrencyValue["value"]
   }
 }
 
-/** Extract the first operand (guaranteed present by declaration). */
 function op0(ops: Value[]): Value {
   return ops[0]!;
 }
 
-/** Extract the second operand (guaranteed present by declaration). */
 function op1(ops: Value[]): Value {
   return ops[1]!;
 }

@@ -1,9 +1,7 @@
-import type { Expression } from "../ast/model.js";
+export type ValidationDiagnosticCategory = "error" | "warning";
 
-export type DiagnosticCategory = "error" | "warning";
-
-export interface Diagnostic {
-  readonly category: DiagnosticCategory;
+export interface ValidationDiagnostic {
+  readonly category: ValidationDiagnosticCategory;
   readonly message: string;
-  readonly node: Expression;
+  readonly path: string;
 }

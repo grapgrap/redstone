@@ -32,6 +32,7 @@ identifier 노드와 access 노드가 참조할 데이터를 제공한다.
 
 ## 관련 컨셉
 
-- [[schema]] - context 데이터의 형태를 기술한다. validator가 정적 검증에 사용한다
+- [[schema]] - context 데이터의 형태를 기술한다. typechecker와 validator가 사용한다
+- [[validator]] - context 데이터가 schema를 준수하는지 검증한다
 - [[evaluator]] - 컨텍스트를 사용하여 identifier를 해석한다
 - [[function]] - 함수가 lambda 인자를 통해 스코프를 도입할 때 컨텍스트 체인에 바인딩을 추가한다

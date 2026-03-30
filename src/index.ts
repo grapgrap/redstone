@@ -54,8 +54,6 @@ export type {
   LambdaNode,
 } from "./ast/index.js";
 
-export { isScalarLiteral } from "./ast/index.js";
-
 // ---- Operator ----
 
 export type {
@@ -113,18 +111,20 @@ export type { Context } from "./context/index.js";
 export type { Scope } from "./context/index.js";
 export { createContext, createScope, resolveName, resolveProperty } from "./context/index.js";
 
+// ---- Typechecker ----
+
+export type { Diagnostic, DiagnosticCategory } from "./typechecker/index.js";
+export { typecheck } from "./typechecker/index.js";
+
 // ---- Validator ----
 
-export type { Diagnostic, DiagnosticCategory } from "./validator/index.js";
-export type { ValidatorDependencies } from "./validator/index.js";
+export type { ValidationDiagnosticCategory, ValidationDiagnostic } from "./validator/index.js";
 export { validate } from "./validator/index.js";
-export { infer } from "./validator/index.js";
 
 // ---- Evaluator ----
 
 export type { Result, Success, Failure, EvaluationError } from "./evaluator/index.js";
 export { success, failure } from "./evaluator/index.js";
-export type { EvaluatorDependencies } from "./evaluator/index.js";
 export { evaluate } from "./evaluator/index.js";
 
 // ---- Registries ----

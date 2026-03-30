@@ -1,31 +1,21 @@
 import { describe, it, expect } from "vitest";
-import {
-  createRegistries,
-  registerBuiltins,
-  validate,
-  infer,
-  type Expression,
-  type ContextSchema,
-  type Registries,
-} from "../index.js";
+import { validate, createContext, type ContextSchema, type Value } from "../index.js";
 
 // ---- Helpers ----
 
-function setup() {
-  const registries = createRegistries();
-  registerBuiltins(registries);
-  return registries;
-}
-
-function validatorDeps(registries: Registries, schema?: ContextSchema) {
-  return {
-    typeRegistry: registries.types,
-    operatorRegistry: registries.operators,
-    functionRegistry: registries.functions,
-    conversionRegistry: registries.conversions,
-    schema,
-  };
-}
+const num = (n: number): Value => ({ type: "number", value: n });
+const str = (s: string): Value => ({ type: "string", value: s });
+const bool = (b: boolean): Value => ({ type: "boolean", value: b });
+const nullValue: Value = { type: "null" };
+const currency = (amount: number, code: string): Value => ({
+  type: "currency",
+  value: { amount, code },
+});
+const arr = (items: Value[]): Value => ({ type: "array", value: { items } });
+const obj = (properties: Record<string, Value>): Value => ({
+  type: "object",
+  value: { properties },
+});
 
 // ---- Test Schema ----
 
@@ -34,8 +24,9 @@ const schema: ContextSchema = {
     { kind: "scalar", name: "price", type: "number" },
     { kind: "scalar", name: "name", type: "string" },
     { kind: "scalar", name: "isActive", type: "boolean" },
-    { kind: "scalar", name: "createdAt", type: "datetime" },
+    { kind: "scalar", name: "amount", type: "currency" },
     { kind: "scalar", name: "optionalField", type: "number", optional: true },
+    { kind: "enum", name: "status", values: ["active", "inactive"] },
     {
       kind: "object",
       name: "user",
@@ -53,452 +44,273 @@ const schema: ContextSchema = {
         fields: [{ kind: "scalar", name: "total", type: "number" }],
       },
     },
-    { kind: "enum", name: "status", values: ["active", "inactive"] },
-    { kind: "scalar", name: "amount", type: "currency" },
   ],
 };
 
 // ================================================================
-// 1. Structural Validation - Valid Nodes
+// 1. Valid Context
 // ================================================================
 
-describe("Structural Validation - Valid Nodes", () => {
-  it("valid literal node produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = { type: "literal", valueType: "number", value: 42 };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
+describe("Valid Context", () => {
+  it("fully conforming context produces no diagnostics", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([obj({ total: num(500) }), obj({ total: num(200) })]),
+    });
+    expect(validate(context, schema)).toEqual([]);
   });
 
-  it("valid identifier produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = { type: "identifier", name: "price" };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
+  it("optional field absent produces no diagnostics", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    expect(validate(context, schema)).toEqual([]);
   });
 
-  it("valid access produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "access",
-      object: { type: "identifier", name: "user" },
-      property: "age",
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
+  it("optional field null produces no diagnostics", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      optionalField: nullValue,
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    expect(validate(context, schema)).toEqual([]);
   });
 
-  it("valid operator produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "operator",
-      operator: "+",
-      operands: [
-        { type: "literal", valueType: "number", value: 1 },
-        { type: "literal", valueType: "number", value: 2 },
-      ],
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
-  });
-
-  it("valid function call produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "function",
-      name: "sum",
-      parameters: [{ type: "identifier", name: "numbers" }],
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
-  });
-
-  it("valid conversion produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "conversion",
-      name: "toDate",
-      source: { type: "identifier", name: "createdAt" },
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
-  });
-
-  it("valid lambda within function produces no diagnostics", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "function",
-      name: "filter",
-      parameters: [
-        { type: "identifier", name: "orders" },
-        {
-          type: "lambda",
-          params: ["order"],
-          body: {
-            type: "operator",
-            operator: ">",
-            operands: [
-              {
-                type: "access",
-                object: { type: "identifier", name: "order" },
-                property: "total",
-              },
-              { type: "literal", valueType: "number", value: 100 },
-            ],
-          },
-        },
-      ],
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics).toEqual([]);
+  it("optional field with correct type produces no diagnostics", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      optionalField: num(42),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    expect(validate(context, schema)).toEqual([]);
   });
 });
 
 // ================================================================
-// 2. Structural Validation - Invalid Nodes
+// 2. Required Field Missing
 // ================================================================
 
-describe("Structural Validation - Invalid Nodes", () => {
-  it("literal with empty valueType produces diagnostic", () => {
-    const registries = setup();
-    const expr = { type: "literal", valueType: "", value: 42 } as Expression;
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(diagnostics.some((d) => d.message.includes("non-empty valueType"))).toBe(true);
+describe("Required Field Missing", () => {
+  it("missing required field produces diagnostic", () => {
+    const context = createContext({
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+      // price missing
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("price");
+    expect(diagnostics[0]!.message).toContain("missing");
   });
 
-  it("identifier with empty name produces diagnostic", () => {
-    const registries = setup();
-    const expr = { type: "identifier", name: "" } as Expression;
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(diagnostics.some((d) => d.message.includes("non-empty name"))).toBe(true);
-  });
-
-  it("access with empty property produces diagnostic", () => {
-    const registries = setup();
-    const expr = {
-      type: "access",
-      object: { type: "identifier", name: "user" },
-      property: "",
-    } as Expression;
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(diagnostics.some((d) => d.message.includes("non-empty property"))).toBe(true);
+  it("missing nested required field produces diagnostic with path", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30) }), // email missing
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("user.email");
   });
 });
 
 // ================================================================
-// 3. Registry Validation
+// 3. Type Mismatch
 // ================================================================
 
-describe("Registry Validation", () => {
-  it("unknown function name produces diagnostic", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "function",
-      name: "nonExistentFunc",
-      parameters: [{ type: "literal", valueType: "number", value: 1 }],
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(diagnostics.some((d) => d.message.includes("Unknown function"))).toBe(true);
+describe("Type Mismatch", () => {
+  it("wrong scalar type produces diagnostic", () => {
+    const context = createContext({
+      price: str("not a number"), // should be number
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("price");
+    expect(diagnostics[0]!.message).toContain("number");
+    expect(diagnostics[0]!.message).toContain("string");
   });
 
-  it("function with wrong argument count produces diagnostic", () => {
-    const registries = setup();
-    // sum expects 1 argument (array<number>), we pass 3
-    const expr: Expression = {
-      type: "function",
-      name: "sum",
-      parameters: [
-        { type: "literal", valueType: "number", value: 1 },
-        { type: "literal", valueType: "number", value: 2 },
-        { type: "literal", valueType: "number", value: 3 },
-      ],
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    const argCountDiag = diagnostics.find(
-      (d) => d.message.includes("expects") && d.message.includes("got"),
-    );
-    expect(argCountDiag).toBeDefined();
-    expect(argCountDiag!.message).toContain("1");
-    expect(argCountDiag!.message).toContain("3");
+  it("wrong nested type produces diagnostic with path", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: str("thirty"), email: str("a@b.com") }), // age should be number
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("user.age");
   });
 
-  it("unknown conversion name produces diagnostic", () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "conversion",
-      name: "toFoo",
-      source: { type: "literal", valueType: "string", value: "hello" },
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(diagnostics.some((d) => d.message.includes("Unknown conversion"))).toBe(true);
+  it("object where scalar expected produces diagnostic", () => {
+    const context = createContext({
+      price: obj({ value: num(100) }), // should be number
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("price");
+  });
+
+  it("optional field with wrong type produces diagnostic", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      optionalField: str("wrong"), // should be number
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("optionalField");
   });
 });
 
 // ================================================================
-// 4. Type Inference (with schema)
+// 4. Enum Validation
 // ================================================================
 
-describe("Type Inference", () => {
-  it('identifier "price" infers to "number"', () => {
-    const registries = setup();
-    const expr: Expression = { type: "identifier", name: "price" };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("number");
-    expect(result.diagnostics).toEqual([]);
+describe("Enum Validation", () => {
+  it("invalid enum value produces diagnostic", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("deleted"), // not in ["active", "inactive"]
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("status");
+    expect(diagnostics[0]!.message).toContain("deleted");
+    expect(diagnostics[0]!.message).toContain("active");
   });
 
-  it('access "user.age" infers to "number"', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "access",
-      object: { type: "identifier", name: "user" },
-      property: "age",
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("number");
-    expect(result.diagnostics).toEqual([]);
-  });
-
-  it("unknown identifier produces error diagnostic", () => {
-    const registries = setup();
-    const expr: Expression = { type: "identifier", name: "unknownField" };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBeNull();
-    expect(result.diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(result.diagnostics.some((d) => d.message.includes("Unknown identifier"))).toBe(true);
-  });
-
-  it('operator "price + 1" infers to "number"', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "operator",
-      operator: "+",
-      operands: [
-        { type: "identifier", name: "price" },
-        { type: "literal", valueType: "number", value: 1 },
-      ],
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("number");
-    expect(result.diagnostics).toEqual([]);
-  });
-
-  it('operator "price > 10" infers to "boolean"', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "operator",
-      operator: ">",
-      operands: [
-        { type: "identifier", name: "price" },
-        { type: "literal", valueType: "number", value: 10 },
-      ],
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("boolean");
-    expect(result.diagnostics).toEqual([]);
-  });
-
-  it('operator type mismatch "price + name" produces error diagnostic', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "operator",
-      operator: "+",
-      operands: [
-        { type: "identifier", name: "price" },
-        { type: "identifier", name: "name" },
-      ],
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(
-      result.diagnostics.some((d) => d.category === "error" && d.message.includes("No operator")),
-    ).toBe(true);
-  });
-
-  it('"isActive and true" infers to "boolean"', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "operator",
-      operator: "and",
-      operands: [
-        { type: "identifier", name: "isActive" },
-        { type: "literal", valueType: "boolean", value: true },
-      ],
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("boolean");
-    expect(result.diagnostics).toEqual([]);
-  });
-
-  it('conversion "toDate(createdAt)" infers to "date"', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "conversion",
-      name: "toDate",
-      source: { type: "identifier", name: "createdAt" },
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("date");
-    expect(result.diagnostics).toEqual([]);
-  });
-
-  it("conversion with wrong source type produces diagnostic", () => {
-    const registries = setup();
-    // toDate expects source type "datetime", but we pass "name" which is "string"
-    const expr: Expression = {
-      type: "conversion",
-      name: "toDate",
-      source: { type: "identifier", name: "name" },
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.diagnostics.length).toBeGreaterThanOrEqual(1);
-    expect(
-      result.diagnostics.some(
-        (d) =>
-          d.category === "error" &&
-          d.message.includes("expects source type") &&
-          d.message.includes("datetime") &&
-          d.message.includes("string"),
-      ),
-    ).toBe(true);
-  });
-
-  it('access on structured type "amount.code" infers to "string"', () => {
-    const registries = setup();
-    const expr: Expression = {
-      type: "access",
-      object: { type: "identifier", name: "amount" },
-      property: "code",
-    };
-    const deps = {
-      typeRegistry: registries.types,
-      operatorRegistry: registries.operators,
-      functionRegistry: registries.functions,
-      conversionRegistry: registries.conversions,
-      schema,
-    };
-    const result = infer(expr, deps);
-    expect(result.type).toBe("string");
-    expect(result.diagnostics).toEqual([]);
+  it("non-string enum value produces diagnostic", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: num(1), // should be string
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("status");
+    expect(diagnostics[0]!.message).toContain("string");
   });
 });
 
 // ================================================================
-// 5. Diagnostic Collection (All errors collected)
+// 5. Array Validation
 // ================================================================
 
-describe("Diagnostic Collection", () => {
-  it("expression with multiple errors returns all diagnostics", () => {
-    const registries = setup();
-    // Operator with two invalid children: empty identifier name + unknown function
-    const expr: Expression = {
-      type: "operator",
-      operator: "+",
-      operands: [
-        { type: "identifier", name: "" } as Expression,
-        {
-          type: "function",
-          name: "doesNotExist",
-          parameters: [{ type: "literal", valueType: "number", value: 1 }],
-        },
-      ],
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    // Should have at least 2 diagnostics: empty identifier name + unknown function
-    expect(diagnostics.length).toBeGreaterThanOrEqual(2);
-    expect(diagnostics.some((d) => d.message.includes("non-empty name"))).toBe(true);
-    expect(diagnostics.some((d) => d.message.includes("Unknown function"))).toBe(true);
+describe("Array Validation", () => {
+  it("array element type mismatch produces diagnostic with index path", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([
+        obj({ total: num(500) }),
+        obj({ total: str("wrong") }), // should be number
+      ]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("orders[1].total");
   });
 
-  it("deeply nested errors are all collected", () => {
-    const registries = setup();
-    // access -> function (unknown) -> conversion (unknown)
-    const expr: Expression = {
-      type: "access",
-      object: {
-        type: "function",
-        name: "bogusFunc",
-        parameters: [
-          {
-            type: "conversion",
-            name: "bogusConv",
-            source: { type: "literal", valueType: "number", value: 1 },
-          },
-        ],
-      },
-      property: "result",
-    };
-    const diagnostics = validate(expr, validatorDeps(registries));
-    expect(diagnostics.some((d) => d.message.includes("Unknown function"))).toBe(true);
-    expect(diagnostics.some((d) => d.message.includes("Unknown conversion"))).toBe(true);
+  it("non-array where array expected produces diagnostic", () => {
+    const context = createContext({
+      price: num(100),
+      name: str("Widget"),
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("active"),
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: str("not an array"), // should be array
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.path).toBe("orders");
+    expect(diagnostics[0]!.message).toContain("array");
+  });
+});
+
+// ================================================================
+// 6. Multiple Errors Collected
+// ================================================================
+
+describe("Multiple Errors Collected", () => {
+  it("multiple errors are all collected at once", () => {
+    const context = createContext({
+      price: str("wrong"), // type mismatch
+      name: num(123), // type mismatch
+      isActive: bool(true),
+      amount: currency(1000, "KRW"),
+      status: str("deleted"), // invalid enum
+      user: obj({ age: num(30), email: str("a@b.com") }),
+      orders: arr([]),
+    });
+    const diagnostics = validate(context, schema);
+    expect(diagnostics.length).toBe(3);
+    expect(diagnostics.some((d) => d.path === "price")).toBe(true);
+    expect(diagnostics.some((d) => d.path === "name")).toBe(true);
+    expect(diagnostics.some((d) => d.path === "status")).toBe(true);
   });
 });

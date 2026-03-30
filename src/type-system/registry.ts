@@ -4,7 +4,6 @@ export interface TypeRegistry {
   register(definition: TypeDefinition): void;
   lookup(typeName: string): TypeDefinition | undefined;
   isLiteral(typeName: string): boolean;
-  structuredTypes(): TypeDefinition[];
 }
 
 export function createTypeRegistry(): TypeRegistry {
@@ -25,16 +24,6 @@ export function createTypeRegistry(): TypeRegistry {
         return false;
       }
       return !def.compound;
-    },
-
-    structuredTypes(): TypeDefinition[] {
-      const result: TypeDefinition[] = [];
-      for (const def of definitions.values()) {
-        if (def.fields.length > 0) {
-          result.push(def);
-        }
-      }
-      return result;
     },
   };
 }
