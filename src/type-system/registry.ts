@@ -1,24 +1,40 @@
-import type { TypeDefinition, TypeRegistry } from "./model.js";
+import type { TypeDefinition } from "./model.js";
 
-export const createTypeRegistry = (): TypeRegistry => {
+export interface TypeRegistry {
+  register(definition: TypeDefinition): void;
+  lookup(typeName: string): TypeDefinition | undefined;
+  isLiteral(typeName: string): boolean;
+  structuredTypes(): TypeDefinition[];
+}
+
+export function createTypeRegistry(): TypeRegistry {
   const definitions = new Map<string, TypeDefinition>();
 
-  const register = (...newDefinitions: TypeDefinition[]): void => {
-    for (const definition of newDefinitions) {
+  return {
+    register(definition: TypeDefinition): void {
       definitions.set(definition.name, definition);
-    }
+    },
+
+    lookup(typeName: string): TypeDefinition | undefined {
+      return definitions.get(typeName);
+    },
+
+    isLiteral(typeName: string): boolean {
+      const def = definitions.get(typeName);
+      if (def === undefined) {
+        return false;
+      }
+      return !def.compound;
+    },
+
+    structuredTypes(): TypeDefinition[] {
+      const result: TypeDefinition[] = [];
+      for (const def of definitions.values()) {
+        if (def.fields.length > 0) {
+          result.push(def);
+        }
+      }
+      return result;
+    },
   };
-
-  const lookup = (name: string): TypeDefinition | undefined => definitions.get(name);
-
-  const isLiteral = (name: string): boolean => {
-    const definition = definitions.get(name);
-    if (definition === undefined) return false;
-    return definition.compound !== true;
-  };
-
-  const structuredTypes = (): TypeDefinition[] =>
-    [...definitions.values()].filter((definition) => definition.fields !== undefined);
-
-  return { register, lookup, isLiteral, structuredTypes };
-};
+}

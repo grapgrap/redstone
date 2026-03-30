@@ -1,36 +1,49 @@
-export interface TypeExpression {
-  type: string;
-  typeParameters?: TypeExpression[];
-  parameters?: TypeExpression[];
-  returns?: TypeExpression;
-  properties?: Record<string, TypeExpression>;
+// ---- TypeExpression (decision 0034) ----
+
+export interface TypeReference {
+  readonly kind: "reference";
+  readonly name: string;
 }
 
-export const typeVar = (name: string): TypeExpression => ({ type: name });
+export interface ParameterizedType {
+  readonly kind: "parameterized";
+  readonly base: string;
+  readonly parameter: TypeExpression;
+}
 
-export const arrayOf = (element: TypeExpression): TypeExpression => ({
-  type: "array",
-  typeParameters: [element],
-});
+export interface LambdaType {
+  readonly kind: "lambda";
+  readonly parameters: readonly TypeExpression[];
+  readonly returnType: TypeExpression;
+}
 
-export const optional = (inner: TypeExpression): TypeExpression => ({
-  type: "optional",
-  typeParameters: [inner],
-});
+export type TypeExpression = TypeReference | ParameterizedType | LambdaType;
 
-export const lambda = (parameters: TypeExpression[], returns: TypeExpression): TypeExpression => ({
-  type: "lambda",
-  parameters,
-  returns,
-});
+// ---- Helpers ----
 
-export const isOptional = (expression: TypeExpression): boolean =>
-  expression.type === "optional" &&
-  expression.typeParameters !== undefined &&
-  expression.typeParameters.length > 0;
+export function typeReference(name: string): TypeReference {
+  return { kind: "reference", name };
+}
 
-export const unwrapOptional = (expression: TypeExpression): TypeExpression =>
-  isOptional(expression) ? expression.typeParameters![0]! : expression;
+export function parameterizedType(base: string, parameter: TypeExpression): ParameterizedType {
+  return { kind: "parameterized", base, parameter };
+}
 
-export const wrapOptional = (expression: TypeExpression): TypeExpression =>
-  isOptional(expression) ? expression : optional(expression);
+export function lambdaType(
+  parameters: readonly TypeExpression[],
+  returnType: TypeExpression,
+): LambdaType {
+  return { kind: "lambda", parameters, returnType };
+}
+
+export function isTypeReference(expr: TypeExpression): expr is TypeReference {
+  return expr.kind === "reference";
+}
+
+export function isParameterizedType(expr: TypeExpression): expr is ParameterizedType {
+  return expr.kind === "parameterized";
+}
+
+export function isLambdaType(expr: TypeExpression): expr is LambdaType {
+  return expr.kind === "lambda";
+}

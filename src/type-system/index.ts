@@ -1,4 +1,5 @@
 export type {
+  Value,
   ValueType,
   StringValue,
   NumberValue,
@@ -10,26 +11,30 @@ export type {
   CurrencyValue,
   ArrayValue,
   ObjectValue,
-  ScalarValue,
-  ContainerValue,
-  Value,
+  TypeClassification,
+  FieldDeclaration,
   TypeDefinition,
-  TypeRegistry,
 } from "./model.js";
 
-export type { TypeExpression } from "./type-expression.js";
+export type {
+  TypeExpression,
+  TypeReference,
+  ParameterizedType,
+  LambdaType,
+} from "./type-expression.js";
+
 export {
-  typeVar,
-  arrayOf,
-  optional,
-  lambda,
-  isOptional,
-  unwrapOptional,
-  wrapOptional,
+  typeReference,
+  parameterizedType,
+  lambdaType,
+  isTypeReference,
+  isParameterizedType,
+  isLambdaType,
 } from "./type-expression.js";
 
 export { NULL_VALUE, TRUE_VALUE, FALSE_VALUE } from "./constants.js";
 
+export type { TypeRegistry } from "./registry.js";
 export { createTypeRegistry } from "./registry.js";
 
 export { registerBuiltinTypes } from "./builtins.js";

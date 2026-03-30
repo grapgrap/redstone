@@ -1,5 +1,6 @@
 export type {
-  Operator,
+  Expression,
+  LiteralNode,
   IdentifierNode,
   AccessNode,
   IndexNode,
@@ -7,7 +8,6 @@ export type {
   FunctionNode,
   ConversionNode,
   LambdaNode,
-  Expression,
 } from "./model.js";
 
-export { isScalarLiteral, expectedArity } from "./guards.js";
+export { isScalarLiteral } from "./guards.js";

@@ -1,65 +1,80 @@
-// --- Value types ---
+// ---- Value Types ----
 
-export type ValueType = string;
-
-// Scalar values (no internal fields, self-explanatory)
+export type ValueType =
+  | "string"
+  | "number"
+  | "boolean"
+  | "null"
+  | "datetime"
+  | "date"
+  | "time"
+  | "currency"
+  | "array"
+  | "object";
 
 export interface StringValue {
-  type: "string";
-  value: string;
+  readonly type: "string";
+  readonly value: string;
 }
 
 export interface NumberValue {
-  type: "number";
-  value: number;
+  readonly type: "number";
+  readonly value: number;
 }
 
 export interface BooleanValue {
-  type: "boolean";
-  value: boolean;
+  readonly type: "boolean";
+  readonly value: boolean;
 }
 
 export interface NullValue {
-  type: "null";
+  readonly type: "null";
 }
 
 export interface DatetimeValue {
-  type: "datetime";
-  value: string; // ISO 8601 UTC
+  readonly type: "datetime";
+  readonly value: string; // ISO 8601 UTC
 }
 
-// Structured values (have fields, must explain themselves)
-
 export interface DateValue {
-  type: "date";
-  value: { date: string; timezone: string };
+  readonly type: "date";
+  readonly value: {
+    readonly date: string;
+    readonly timezone: string;
+  };
 }
 
 export interface TimeValue {
-  type: "time";
-  value: { time: string; timezone: string };
+  readonly type: "time";
+  readonly value: {
+    readonly time: string;
+    readonly timezone: string;
+  };
 }
 
 export interface CurrencyValue {
-  type: "currency";
-  value: { amount: number; code: string };
+  readonly type: "currency";
+  readonly value: {
+    readonly amount: number;
+    readonly code: string;
+  };
 }
 
-// Container values (runtime only, not AST literals)
-
 export interface ArrayValue {
-  type: "array";
-  items: Value[];
+  readonly type: "array";
+  readonly value: {
+    readonly items: readonly Value[];
+  };
 }
 
 export interface ObjectValue {
-  type: "object";
-  properties: Record<string, Value>;
+  readonly type: "object";
+  readonly value: {
+    readonly properties: Readonly<Record<string, Value>>;
+  };
 }
 
-// --- Union types ---
-
-export type ScalarValue =
+export type Value =
   | StringValue
   | NumberValue
   | BooleanValue
@@ -67,29 +82,26 @@ export type ScalarValue =
   | DatetimeValue
   | DateValue
   | TimeValue
-  | CurrencyValue;
+  | CurrencyValue
+  | ArrayValue
+  | ObjectValue;
 
-export type ContainerValue = ArrayValue | ObjectValue;
+// ---- Type Classification ----
 
-export type Value = ScalarValue | ContainerValue;
+export type TypeClassification = "primitive" | "structured" | "container";
 
-// --- Type definition for registry ---
+// ---- Field Declaration (for structured types) ----
+
+export interface FieldDeclaration {
+  readonly name: string;
+  readonly fieldType: string;
+}
+
+// ---- Type Definition ----
 
 export interface TypeDefinition {
-  name: string;
-  fields?: Record<string, TypeExpression>;
-  compound?: boolean;
+  readonly name: string;
+  readonly classification: TypeClassification;
+  readonly compound: boolean;
+  readonly fields: readonly FieldDeclaration[];
 }
-
-// --- TypeRegistry interface ---
-
-export interface TypeRegistry {
-  register: (...definitions: TypeDefinition[]) => void;
-  lookup: (name: string) => TypeDefinition | undefined;
-  isLiteral: (name: string) => boolean;
-  structuredTypes: () => TypeDefinition[];
-}
-
-// Re-export TypeExpression so consumers can import from model
-import type { TypeExpression } from "./type-expression.js";
-export type { TypeExpression };

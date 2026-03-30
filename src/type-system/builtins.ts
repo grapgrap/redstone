@@ -1,31 +1,85 @@
-import type { TypeRegistry } from "./model.js";
-import { typeVar } from "./type-expression.js";
+import type { TypeDefinition } from "./model.js";
+import type { TypeRegistry } from "./registry.js";
 
-export const registerBuiltinTypes = (registry: TypeRegistry): void => {
-  registry.register(
-    // Primitive types (no fields)
-    { name: "string" },
-    { name: "number" },
-    { name: "boolean" },
-    { name: "null" },
-    { name: "datetime" },
+const BUILTIN_TYPES: readonly TypeDefinition[] = [
+  // Primitive types
+  {
+    name: "string",
+    classification: "primitive",
+    compound: false,
+    fields: [],
+  },
+  {
+    name: "number",
+    classification: "primitive",
+    compound: false,
+    fields: [],
+  },
+  {
+    name: "boolean",
+    classification: "primitive",
+    compound: false,
+    fields: [],
+  },
+  {
+    name: "null",
+    classification: "primitive",
+    compound: false,
+    fields: [],
+  },
+  {
+    name: "datetime",
+    classification: "primitive",
+    compound: false,
+    fields: [],
+  },
 
-    // Structured types (have fields)
-    {
-      name: "date",
-      fields: { date: typeVar("string"), timezone: typeVar("string") },
-    },
-    {
-      name: "time",
-      fields: { time: typeVar("string"), timezone: typeVar("string") },
-    },
-    {
-      name: "currency",
-      fields: { amount: typeVar("number"), code: typeVar("string") },
-    },
+  // Structured types
+  {
+    name: "date",
+    classification: "structured",
+    compound: true,
+    fields: [
+      { name: "date", fieldType: "string" },
+      { name: "timezone", fieldType: "string" },
+    ],
+  },
+  {
+    name: "time",
+    classification: "structured",
+    compound: true,
+    fields: [
+      { name: "time", fieldType: "string" },
+      { name: "timezone", fieldType: "string" },
+    ],
+  },
+  {
+    name: "currency",
+    classification: "structured",
+    compound: true,
+    fields: [
+      { name: "amount", fieldType: "number" },
+      { name: "code", fieldType: "string" },
+    ],
+  },
 
-    // Container types (compound)
-    { name: "array", compound: true },
-    { name: "object", compound: true },
-  );
-};
+  // Container types
+  {
+    name: "array",
+    classification: "container",
+    compound: true,
+    fields: [],
+  },
+  {
+    name: "object",
+    classification: "container",
+    compound: true,
+    fields: [],
+  },
+];
+
+export function registerBuiltinTypes(registry: TypeRegistry): void {
+  for (const definition of BUILTIN_TYPES) {
+    registry.register(definition);
+  }
+}

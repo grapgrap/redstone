@@ -1,75 +1,60 @@
-import type { ScalarValue } from "../type-system/model.js";
+// ---- Data Nodes ----
 
-// --- Operator ---
-
-export type Operator =
-  | "+"
-  | "-"
-  | "*"
-  | "/"
-  | "%"
-  | "=="
-  | "!="
-  | ">"
-  | ">="
-  | "<"
-  | "<="
-  | "and"
-  | "or"
-  | "not"
-  | "contains";
-
-// --- Data nodes ---
+export interface LiteralNode {
+  readonly type: "literal";
+  readonly valueType: string;
+  readonly value: unknown;
+}
 
 export interface IdentifierNode {
-  type: "identifier";
-  name: string;
+  readonly type: "identifier";
+  readonly name: string;
 }
 
 export interface AccessNode {
-  type: "access";
-  object: Expression;
-  property: string;
+  readonly type: "access";
+  readonly object: Expression;
+  readonly property: string;
 }
 
 export interface IndexNode {
-  type: "index";
-  object: Expression;
-  index: Expression;
+  readonly type: "index";
+  readonly object: Expression;
+  readonly index: Expression;
 }
 
-// --- Operation nodes (unified declaration frame) ---
+// ---- Action Nodes ----
 
 export interface OperatorNode {
-  type: "operator";
-  operator: Operator;
-  operands: Expression[];
+  readonly type: "operator";
+  readonly operator: string;
+  readonly operands: readonly Expression[];
 }
 
 export interface FunctionNode {
-  type: "function";
-  name: string;
-  parameters: Expression[];
+  readonly type: "function";
+  readonly name: string;
+  readonly parameters: readonly Expression[];
 }
 
 export interface ConversionNode {
-  type: "conversion";
-  name: string;
-  source: Expression;
+  readonly type: "conversion";
+  readonly name: string;
+  readonly source: Expression;
 }
 
-// --- Auxiliary ---
+// ---- Auxiliary Nodes ----
 
 export interface LambdaNode {
-  type: "lambda";
-  params: string[];
-  body: Expression;
+  readonly type: "lambda";
+  readonly params: readonly string[];
+  readonly body: Expression;
 }
 
-// --- Expression union ---
+// ---- Expression Union ----
 
 export type Expression =
-  | ScalarValue
+  | LiteralNode
   | IdentifierNode
   | AccessNode
   | IndexNode
