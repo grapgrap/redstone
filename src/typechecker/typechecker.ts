@@ -1,7 +1,7 @@
 import type { Expression, LambdaNode } from "../ast/model.js";
 import type { ContextSchema, SchemaField } from "../schema/model.js";
 import type { Registries } from "../registries.js";
-import type { TypeExpression } from "../type-system/type-expression.js";
+import type { TypeExpression, LambdaType } from "../type-system/type-expression.js";
 import { fieldToType, findField } from "../schema/resolve.js";
 import type { Diagnostic } from "./model.js";
 
@@ -390,7 +390,7 @@ const checkFunction = (
       continue;
     }
 
-    if (arg.type === "lambda" && paramTypeExpr.kind === "lambda") {
+    if (arg.type === "lambda" && paramTypeExpr.type === "lambda") {
       const lambdaResult = checkLambdaArg(arg, paramTypeExpr, bindings, context, lambdaScope);
       diagnostics.push(...lambdaResult.diagnostics);
 
@@ -466,7 +466,7 @@ const checkLambda = (expr: LambdaNode): CheckResult => {
 
 const checkLambdaArg = (
   lambda: LambdaNode,
-  lambdaTypeExpr: TypeExpression & { kind: "lambda" },
+  lambdaTypeExpr: LambdaType,
   bindings: Map<string, string>,
   context: CheckContext,
   outerScope: Map<string, string>,
@@ -518,13 +518,19 @@ const resolveTypeExpression = (
   typeExpr: TypeExpression,
   bindings: Map<string, string>,
 ): string | null => {
-  switch (typeExpr.kind) {
-    case "reference": {
+  switch (typeExpr.type) {
+    case "concrete":
+      return typeExpr.name;
+    case "typeVar": {
       const bound = bindings.get(typeExpr.name);
       return bound ?? typeExpr.name;
     }
-    case "parameterized":
-      return typeExpr.base;
+    case "arrayOf":
+      return "array";
+    case "optional": {
+      const inner = resolveTypeExpression(typeExpr.inner, bindings);
+      return inner;
+    }
     case "lambda":
       return null;
   }
@@ -537,7 +543,7 @@ const bindTypeVariables = (
   typeVarNames: Set<string>,
 ): void => {
   if (
-    typeExpr.kind === "reference" &&
+    typeExpr.type === "typeVar" &&
     typeVarNames.has(typeExpr.name) &&
     !bindings.has(typeExpr.name)
   ) {

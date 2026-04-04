@@ -17,19 +17,14 @@ export type {
 
 export type {
   TypeExpression,
-  TypeReference,
-  ParameterizedType,
+  ConcreteType,
+  TypeVariable,
+  ArrayOfType,
+  OptionalType,
   LambdaType,
 } from "./type-expression.js";
 
-export {
-  typeReference,
-  parameterizedType,
-  lambdaType,
-  isTypeReference,
-  isParameterizedType,
-  isLambdaType,
-} from "./type-expression.js";
+export { concrete, typeVar, arrayOf, optional, lambda } from "./type-expression.js";
 
 export { NULL_VALUE, TRUE_VALUE, FALSE_VALUE } from "./constants.js";
 

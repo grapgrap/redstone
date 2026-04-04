@@ -19,19 +19,14 @@ export type {
 
 export type {
   TypeExpression,
-  TypeReference,
-  ParameterizedType,
+  ConcreteType,
+  TypeVariable,
+  ArrayOfType,
+  OptionalType,
   LambdaType,
 } from "./type-system/index.js";
 
-export {
-  typeReference,
-  parameterizedType,
-  lambdaType,
-  isTypeReference,
-  isParameterizedType,
-  isLambdaType,
-} from "./type-system/index.js";
+export { concrete, typeVar, arrayOf, optional, lambda } from "./type-system/index.js";
 
 export { NULL_VALUE, TRUE_VALUE, FALSE_VALUE } from "./type-system/index.js";
 

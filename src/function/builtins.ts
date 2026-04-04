@@ -1,6 +1,6 @@
 import type { Value, ArrayValue, NumberValue } from "../type-system/model.js";
 import type { LambdaNode } from "../ast/model.js";
-import { typeReference, parameterizedType, lambdaType } from "../type-system/type-expression.js";
+import { concrete, typeVar, arrayOf, optional, lambda } from "../type-system/type-expression.js";
 import { TRUE_VALUE, FALSE_VALUE } from "../type-system/constants.js";
 import type { FunctionRegistry, FunctionDefinition, FunctionCallContext } from "./model.js";
 
@@ -48,21 +48,18 @@ function filterDefinition(): FunctionDefinition {
       name: "filter",
       signature: {
         typeParameters: ["T"],
-        parameters: [
-          parameterizedType("array", typeReference("T")),
-          lambdaType([typeReference("T")], typeReference("boolean")),
-        ],
-        returnType: parameterizedType("array", typeReference("T")),
+        parameters: [arrayOf(typeVar("T")), lambda([typeVar("T")], concrete("boolean"))],
+        returnType: arrayOf(typeVar("T")),
       },
     },
     implementation: {
       async execute(args: Value[], ctx: FunctionCallContext): Promise<Value> {
         const arr = asArray(args[0]!);
-        const lambda = asLambda(ctx, 1);
+        const lam = asLambda(ctx, 1);
         const results: Value[] = [];
 
         for (const item of arr.value.items) {
-          const result = await evaluateLambda(ctx, lambda, item);
+          const result = await evaluateLambda(ctx, lam, item);
           if (result.type === "boolean" && result.value === true) {
             results.push(item);
           }
@@ -80,21 +77,18 @@ function mapDefinition(): FunctionDefinition {
       name: "map",
       signature: {
         typeParameters: ["T", "U"],
-        parameters: [
-          parameterizedType("array", typeReference("T")),
-          lambdaType([typeReference("T")], typeReference("U")),
-        ],
-        returnType: parameterizedType("array", typeReference("U")),
+        parameters: [arrayOf(typeVar("T")), lambda([typeVar("T")], typeVar("U"))],
+        returnType: arrayOf(typeVar("U")),
       },
     },
     implementation: {
       async execute(args: Value[], ctx: FunctionCallContext): Promise<Value> {
         const arr = asArray(args[0]!);
-        const lambda = asLambda(ctx, 1);
+        const lam = asLambda(ctx, 1);
         const results: Value[] = [];
 
         for (const item of arr.value.items) {
-          const result = await evaluateLambda(ctx, lambda, item);
+          const result = await evaluateLambda(ctx, lam, item);
           results.push(result);
         }
 
@@ -110,8 +104,8 @@ function sumDefinition(): FunctionDefinition {
       name: "sum",
       signature: {
         typeParameters: [],
-        parameters: [parameterizedType("array", typeReference("number"))],
-        returnType: typeReference("number"),
+        parameters: [arrayOf(concrete("number"))],
+        returnType: concrete("number"),
       },
     },
     implementation: {
@@ -135,20 +129,17 @@ function anyDefinition(): FunctionDefinition {
       name: "any",
       signature: {
         typeParameters: ["T"],
-        parameters: [
-          parameterizedType("array", typeReference("T")),
-          lambdaType([typeReference("T")], typeReference("boolean")),
-        ],
-        returnType: typeReference("boolean"),
+        parameters: [arrayOf(typeVar("T")), lambda([typeVar("T")], concrete("boolean"))],
+        returnType: concrete("boolean"),
       },
     },
     implementation: {
       async execute(args: Value[], ctx: FunctionCallContext): Promise<Value> {
         const arr = asArray(args[0]!);
-        const lambda = asLambda(ctx, 1);
+        const lam = asLambda(ctx, 1);
 
         for (const item of arr.value.items) {
-          const result = await evaluateLambda(ctx, lambda, item);
+          const result = await evaluateLambda(ctx, lam, item);
           if (result.type === "boolean" && result.value === true) {
             return TRUE_VALUE;
           }
@@ -166,20 +157,17 @@ function everyDefinition(): FunctionDefinition {
       name: "every",
       signature: {
         typeParameters: ["T"],
-        parameters: [
-          parameterizedType("array", typeReference("T")),
-          lambdaType([typeReference("T")], typeReference("boolean")),
-        ],
-        returnType: typeReference("boolean"),
+        parameters: [arrayOf(typeVar("T")), lambda([typeVar("T")], concrete("boolean"))],
+        returnType: concrete("boolean"),
       },
     },
     implementation: {
       async execute(args: Value[], ctx: FunctionCallContext): Promise<Value> {
         const arr = asArray(args[0]!);
-        const lambda = asLambda(ctx, 1);
+        const lam = asLambda(ctx, 1);
 
         for (const item of arr.value.items) {
-          const result = await evaluateLambda(ctx, lambda, item);
+          const result = await evaluateLambda(ctx, lam, item);
           if (result.type !== "boolean" || result.value !== true) {
             return FALSE_VALUE;
           }
@@ -197,8 +185,8 @@ function coalesceDefinition(): FunctionDefinition {
       name: "coalesce",
       signature: {
         typeParameters: ["T"],
-        parameters: [parameterizedType("optional", typeReference("T")), typeReference("T")],
-        returnType: typeReference("T"),
+        parameters: [optional(typeVar("T")), typeVar("T")],
+        returnType: typeVar("T"),
       },
     },
     implementation: {
