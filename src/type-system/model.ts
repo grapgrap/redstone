@@ -86,10 +86,6 @@ export type Value =
   | ArrayValue
   | ObjectValue;
 
-// ---- Type Classification ----
-
-export type TypeClassification = "primitive" | "structured" | "container";
-
 // ---- Field Declaration (for structured types) ----
 
 export interface FieldDeclaration {
@@ -101,7 +97,5 @@ export interface FieldDeclaration {
 
 export interface TypeDefinition {
   readonly name: string;
-  readonly classification: TypeClassification;
-  readonly compound: boolean;
   readonly fields: readonly FieldDeclaration[];
 }

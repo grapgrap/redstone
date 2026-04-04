@@ -2,43 +2,13 @@ import type { TypeDefinition } from "./model.js";
 import type { TypeRegistry } from "./registry.js";
 
 const BUILTIN_TYPES: readonly TypeDefinition[] = [
-  // Primitive types
-  {
-    name: "string",
-    classification: "primitive",
-    compound: false,
-    fields: [],
-  },
-  {
-    name: "number",
-    classification: "primitive",
-    compound: false,
-    fields: [],
-  },
-  {
-    name: "boolean",
-    classification: "primitive",
-    compound: false,
-    fields: [],
-  },
-  {
-    name: "null",
-    classification: "primitive",
-    compound: false,
-    fields: [],
-  },
-  {
-    name: "datetime",
-    classification: "primitive",
-    compound: false,
-    fields: [],
-  },
-
-  // Structured types
+  { name: "string", fields: [] },
+  { name: "number", fields: [] },
+  { name: "boolean", fields: [] },
+  { name: "null", fields: [] },
+  { name: "datetime", fields: [] },
   {
     name: "date",
-    classification: "structured",
-    compound: true,
     fields: [
       { name: "date", fieldType: "string" },
       { name: "timezone", fieldType: "string" },
@@ -46,8 +16,6 @@ const BUILTIN_TYPES: readonly TypeDefinition[] = [
   },
   {
     name: "time",
-    classification: "structured",
-    compound: true,
     fields: [
       { name: "time", fieldType: "string" },
       { name: "timezone", fieldType: "string" },
@@ -55,27 +23,13 @@ const BUILTIN_TYPES: readonly TypeDefinition[] = [
   },
   {
     name: "currency",
-    classification: "structured",
-    compound: true,
     fields: [
       { name: "amount", fieldType: "number" },
       { name: "code", fieldType: "string" },
     ],
   },
-
-  // Container types
-  {
-    name: "array",
-    classification: "container",
-    compound: true,
-    fields: [],
-  },
-  {
-    name: "object",
-    classification: "container",
-    compound: true,
-    fields: [],
-  },
+  { name: "array", fields: [] },
+  { name: "object", fields: [] },
 ];
 
 export function registerBuiltinTypes(registry: TypeRegistry): void {

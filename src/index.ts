@@ -13,7 +13,6 @@ export type {
   CurrencyValue,
   ArrayValue,
   ObjectValue,
-  TypeClassification,
   FieldDeclaration,
   TypeDefinition,
 } from "./type-system/index.js";

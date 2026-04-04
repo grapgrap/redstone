@@ -11,7 +11,6 @@ export type {
   CurrencyValue,
   ArrayValue,
   ObjectValue,
-  TypeClassification,
   FieldDeclaration,
   TypeDefinition,
 } from "./model.js";
