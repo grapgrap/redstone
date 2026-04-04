@@ -12,6 +12,13 @@ interface CheckResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+// ---- Lambda Scope ----
+
+interface ScopeEntry {
+  readonly type: string;
+  readonly schemaField?: SchemaField;
+}
+
 // ---- Public API ----
 
 export const typecheck = (
@@ -35,7 +42,7 @@ interface CheckContext {
 const checkNode = (
   expr: Expression,
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   switch (expr.type) {
     case "literal":
@@ -96,7 +103,7 @@ const checkLiteral = (expr: Expression & { type: "literal" }): CheckResult => {
 const checkIdentifier = (
   expr: Expression & { type: "identifier" },
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   if (typeof expr.name !== "string" || expr.name === "") {
     return {
@@ -111,9 +118,9 @@ const checkIdentifier = (
     };
   }
 
-  const scopeType = lambdaScope.get(expr.name);
-  if (scopeType !== undefined) {
-    return { type: scopeType, diagnostics: [] };
+  const scopeEntry = lambdaScope.get(expr.name);
+  if (scopeEntry !== undefined) {
+    return { type: scopeEntry.type, diagnostics: [] };
   }
 
   const field = findField(context.schema.fields, expr.name);
@@ -131,7 +138,7 @@ const checkIdentifier = (
 const checkAccess = (
   expr: Expression & { type: "access" },
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   if (typeof expr.property !== "string" || expr.property === "") {
     return {
@@ -194,7 +201,7 @@ const checkAccess = (
 const checkIndex = (
   expr: Expression & { type: "index" },
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   const objectResult = checkNode(expr.object, context, lambdaScope);
   const indexResult = checkNode(expr.index, context, lambdaScope);
@@ -232,7 +239,7 @@ const checkIndex = (
 const checkOperator = (
   expr: Expression & { type: "operator" },
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   const diagnostics: Diagnostic[] = [];
 
@@ -310,7 +317,7 @@ const checkOperator = (
 const checkFunction = (
   expr: Expression & { type: "function" },
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   const diagnostics: Diagnostic[] = [];
 
@@ -359,8 +366,11 @@ const checkFunction = (
     });
   }
 
-  const typeVarNames = new Set(signature.typeParameters);
-  const bindings = new Map<string, string>();
+  const bindingContext: BindingContext = {
+    bindings: new Map(),
+    schemaBindings: new Map(),
+    typeVarNames: new Set(signature.typeParameters),
+  };
 
   // First pass: infer non-lambda argument types and bind type variables
   for (let i = 0; i < expr.parameters.length; i++) {
@@ -378,7 +388,8 @@ const checkFunction = (
     diagnostics.push(...argResult.diagnostics);
 
     if (argResult.type !== null) {
-      bindTypeVariables(paramTypeExpr, argResult.type, bindings, typeVarNames);
+      const argSchemaField = findSchemaFieldByExpr(arg, context, lambdaScope);
+      bindTypeVariables(paramTypeExpr, argResult.type, bindingContext, argSchemaField);
     }
   }
 
@@ -391,23 +402,23 @@ const checkFunction = (
     }
 
     if (arg.type === "lambda" && paramTypeExpr.type === "lambda") {
-      const lambdaResult = checkLambdaArg(arg, paramTypeExpr, bindings, context, lambdaScope);
+      const lambdaResult = checkLambdaArg(arg, paramTypeExpr, bindingContext, context, lambdaScope);
       diagnostics.push(...lambdaResult.diagnostics);
 
       if (lambdaResult.type !== null) {
-        bindTypeVariables(paramTypeExpr.returnType, lambdaResult.type, bindings, typeVarNames);
+        bindTypeVariables(paramTypeExpr.returnType, lambdaResult.type, bindingContext);
       }
     }
   }
 
-  const returnType = resolveTypeExpression(signature.returnType, bindings);
+  const returnType = resolveTypeExpression(signature.returnType, bindingContext.bindings);
   return { type: returnType, diagnostics };
 };
 
 const checkConversion = (
   expr: Expression & { type: "conversion" },
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   const diagnostics: Diagnostic[] = [];
 
@@ -467,9 +478,9 @@ const checkLambda = (expr: LambdaNode): CheckResult => {
 const checkLambdaArg = (
   lambda: LambdaNode,
   lambdaTypeExpr: LambdaType,
-  bindings: Map<string, string>,
+  bindingCtx: BindingContext,
   context: CheckContext,
-  outerScope: Map<string, string>,
+  outerScope: Map<string, ScopeEntry>,
 ): CheckResult => {
   const diagnostics: Diagnostic[] = [];
 
@@ -500,9 +511,17 @@ const checkLambdaArg = (
     if (paramName === undefined || paramTypeExpr === undefined) {
       continue;
     }
-    const resolvedType = resolveTypeExpression(paramTypeExpr, bindings);
+    const resolvedType = resolveTypeExpression(paramTypeExpr, bindingCtx.bindings);
     if (resolvedType !== null) {
-      innerScope.set(paramName, resolvedType);
+      const entry: ScopeEntry = { type: resolvedType };
+      if (paramTypeExpr.type === "typeVar") {
+        const sf = bindingCtx.schemaBindings.get(paramTypeExpr.name);
+        if (sf !== undefined) {
+          innerScope.set(paramName, { type: resolvedType, schemaField: sf });
+          continue;
+        }
+      }
+      innerScope.set(paramName, entry);
     }
   }
 
@@ -536,18 +555,36 @@ const resolveTypeExpression = (
   }
 };
 
+interface BindingContext {
+  readonly bindings: Map<string, string>;
+  readonly schemaBindings: Map<string, SchemaField>;
+  readonly typeVarNames: Set<string>;
+}
+
 const bindTypeVariables = (
   typeExpr: TypeExpression,
   actualType: string,
-  bindings: Map<string, string>,
-  typeVarNames: Set<string>,
+  ctx: BindingContext,
+  schemaField?: SchemaField,
 ): void => {
-  if (
-    typeExpr.type === "typeVar" &&
-    typeVarNames.has(typeExpr.name) &&
-    !bindings.has(typeExpr.name)
-  ) {
-    bindings.set(typeExpr.name, actualType);
+  switch (typeExpr.type) {
+    case "typeVar":
+      if (ctx.typeVarNames.has(typeExpr.name) && !ctx.bindings.has(typeExpr.name)) {
+        ctx.bindings.set(typeExpr.name, actualType);
+        if (schemaField !== undefined) {
+          ctx.schemaBindings.set(typeExpr.name, schemaField);
+        }
+      }
+      break;
+    case "arrayOf":
+      if (actualType === "array" && schemaField !== undefined && schemaField.kind === "array") {
+        const elementType = fieldToType(schemaField.elementType);
+        bindTypeVariables(typeExpr.element, elementType, ctx, schemaField.elementType);
+      }
+      break;
+    case "optional":
+      bindTypeVariables(typeExpr.inner, actualType, ctx, schemaField);
+      break;
   }
 };
 
@@ -556,12 +593,13 @@ const bindTypeVariables = (
 const findSchemaFieldByExpr = (
   expr: Expression,
   context: CheckContext,
-  lambdaScope: Map<string, string>,
+  lambdaScope: Map<string, ScopeEntry>,
 ): SchemaField | undefined => {
   switch (expr.type) {
     case "identifier": {
-      if (lambdaScope.has(expr.name)) {
-        return undefined;
+      const scopeEntry = lambdaScope.get(expr.name);
+      if (scopeEntry !== undefined) {
+        return scopeEntry.schemaField;
       }
       return findField(context.schema.fields, expr.name);
     }

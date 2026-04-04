@@ -308,6 +308,60 @@ describe("Diagnostic Collection", () => {
     expect(diagnostics.some((d) => d.message.includes("Unknown function"))).toBe(true);
   });
 
+  it("filter lambda parameter accesses element field without errors", () => {
+    const registries = setup();
+    // filter(orders, order => order.total > 0)
+    // orders is array<object{total: number}>
+    // T should bind to element type, so order.total should resolve to number
+    const expr: Expression = {
+      type: "function",
+      name: "filter",
+      parameters: [
+        { type: "identifier", name: "orders" },
+        {
+          type: "lambda",
+          params: ["order"],
+          body: {
+            type: "operator",
+            operator: ">",
+            operands: [
+              {
+                type: "access",
+                object: { type: "identifier", name: "order" },
+                property: "total",
+              },
+              { type: "literal", valueType: "number", value: 0 },
+            ],
+          },
+        },
+      ],
+    };
+    expect(typecheck(expr, schema, registries)).toEqual([]);
+  });
+
+  it("map lambda parameter type is correctly inferred from array element", () => {
+    const registries = setup();
+    // map(orders, order => order.total)
+    // T binds to element type, so order.total should resolve to number
+    const expr: Expression = {
+      type: "function",
+      name: "map",
+      parameters: [
+        { type: "identifier", name: "orders" },
+        {
+          type: "lambda",
+          params: ["order"],
+          body: {
+            type: "access",
+            object: { type: "identifier", name: "order" },
+            property: "total",
+          },
+        },
+      ],
+    };
+    expect(typecheck(expr, schema, registries)).toEqual([]);
+  });
+
   it("deeply nested errors are all collected", () => {
     const registries = setup();
     const expr: Expression = {
