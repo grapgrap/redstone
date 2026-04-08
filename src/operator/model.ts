@@ -25,6 +25,6 @@ export interface OperatorDefinition {
 
 export interface OperatorRegistry {
   register(definition: OperatorDefinition): void;
-  lookup(operator: string, operandTypes: string[]): OperatorDefinition | undefined;
+  resolve(operator: string, operandTypes: string[]): OperatorDefinition | undefined;
   declarations(): OperatorDeclaration[];
 }

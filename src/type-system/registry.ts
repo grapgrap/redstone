@@ -2,7 +2,7 @@ import type { TypeDefinition } from "./model.js";
 
 export interface TypeRegistry {
   register(definition: TypeDefinition): void;
-  lookup(typeName: string): TypeDefinition | undefined;
+  resolve(typeName: string): TypeDefinition | undefined;
 }
 
 export function createTypeRegistry(): TypeRegistry {
@@ -13,7 +13,7 @@ export function createTypeRegistry(): TypeRegistry {
       definitions.set(definition.name, definition);
     },
 
-    lookup(typeName: string): TypeDefinition | undefined {
+    resolve(typeName: string): TypeDefinition | undefined {
       return definitions.get(typeName);
     },
   };

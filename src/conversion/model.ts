@@ -25,7 +25,7 @@ export interface ConversionDefinition {
 
 export interface ConversionRegistry {
   register(definition: ConversionDefinition): void;
-  lookupByName(name: string): ConversionDefinition | undefined;
-  lookupByTypes(sourceType: string, targetType: string): ConversionDefinition | undefined;
+  resolveByName(name: string): ConversionDefinition | undefined;
+  resolveByTypes(sourceType: string, targetType: string): ConversionDefinition | undefined;
   declarations(): ConversionDeclaration[];
 }

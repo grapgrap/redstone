@@ -13,7 +13,7 @@ export function createOperatorRegistry(): OperatorRegistry {
       definitions.set(key, definition);
     },
 
-    lookup(operator: string, operandTypes: string[]): OperatorDefinition | undefined {
+    resolve(operator: string, operandTypes: string[]): OperatorDefinition | undefined {
       // Exact match
       const exactKey = buildKey(operator, operandTypes);
       const exact = definitions.get(exactKey);

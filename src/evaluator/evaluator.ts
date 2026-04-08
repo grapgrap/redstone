@@ -139,7 +139,7 @@ const evaluateOperator = async (
   }
 
   const operandTypes = operandValues.map((v) => v.type);
-  const definition = registries.operators.lookup(expr.operator, operandTypes)!;
+  const definition = registries.operators.resolve(expr.operator, operandTypes)!;
 
   try {
     return success(definition.implementation.execute(operandValues));
@@ -222,7 +222,7 @@ const evaluateFunction = async (
   scope: Scope | null,
   registries: Registries,
 ): Promise<Result> => {
-  const definition = registries.functions.lookup(expr.name)!;
+  const definition = registries.functions.resolve(expr.name)!;
 
   const evaluatedArgs: Value[] = [];
   for (const param of expr.parameters) {
@@ -274,7 +274,7 @@ const evaluateConversion = async (
   scope: Scope | null,
   registries: Registries,
 ): Promise<Result> => {
-  const definition = registries.conversions.lookupByName(expr.name)!;
+  const definition = registries.conversions.resolveByName(expr.name)!;
 
   const sourceResult = await evaluateNode(expr.source, context, scope, registries);
   if (!sourceResult.ok) {

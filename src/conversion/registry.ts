@@ -15,11 +15,11 @@ export function createConversionRegistry(): ConversionRegistry {
       byTypes.set(buildTypeKey(source, returnType), definition);
     },
 
-    lookupByName(name: string): ConversionDefinition | undefined {
+    resolveByName(name: string): ConversionDefinition | undefined {
       return byName.get(name);
     },
 
-    lookupByTypes(sourceType: string, targetType: string): ConversionDefinition | undefined {
+    resolveByTypes(sourceType: string, targetType: string): ConversionDefinition | undefined {
       return byTypes.get(buildTypeKey(sourceType, targetType));
     },
 

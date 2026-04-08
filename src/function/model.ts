@@ -45,6 +45,6 @@ export interface FunctionDefinition {
 
 export interface FunctionRegistry {
   register(definition: FunctionDefinition): void;
-  lookup(name: string): FunctionDefinition | undefined;
+  resolve(name: string): FunctionDefinition | undefined;
   declarations(): FunctionDeclaration[];
 }

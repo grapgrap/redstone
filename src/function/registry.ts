@@ -8,7 +8,7 @@ export function createFunctionRegistry(): FunctionRegistry {
       definitions.set(definition.declaration.name, definition);
     },
 
-    lookup(name: string): FunctionDefinition | undefined {
+    resolve(name: string): FunctionDefinition | undefined {
       return definitions.get(name);
     },
 
