@@ -10,22 +10,22 @@ const BUILTIN_TYPES: readonly TypeDefinition[] = [
   {
     name: "date",
     fields: [
-      { name: "date", fieldType: "string" },
-      { name: "timezone", fieldType: "string" },
+      { name: "date", type: "string" },
+      { name: "timezone", type: "string" },
     ],
   },
   {
     name: "time",
     fields: [
-      { name: "time", fieldType: "string" },
-      { name: "timezone", fieldType: "string" },
+      { name: "time", type: "string" },
+      { name: "timezone", type: "string" },
     ],
   },
   {
     name: "currency",
     fields: [
-      { name: "amount", fieldType: "number" },
-      { name: "code", fieldType: "string" },
+      { name: "amount", type: "number" },
+      { name: "code", type: "string" },
     ],
   },
   { name: "array", fields: [] },

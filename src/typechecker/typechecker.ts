@@ -176,7 +176,7 @@ const checkAccess = (
   }
 
   // Case 2: structured type (date, time, currency) — look up in TypeRegistry
-  const typeDef = context.registries.types.lookup(objectResult.type);
+  const typeDef = context.registries.types.resolve(objectResult.type);
   if (typeDef !== undefined && typeDef.fields.length > 0) {
     const fieldDecl = typeDef.fields.find((f) => f.name === expr.property);
     if (fieldDecl === undefined) {
@@ -187,7 +187,7 @@ const checkAccess = (
       });
       return { type: null, diagnostics };
     }
-    return { type: fieldDecl.fieldType, diagnostics };
+    return { type: fieldDecl.type, diagnostics };
   }
 
   diagnostics.push({
@@ -297,9 +297,9 @@ const checkOperator = (
     return { type: "boolean", diagnostics };
   }
 
-  // General operator lookup
+  // General operator resolve
   if (operandTypes.length === expr.operands.length) {
-    const def = context.registries.operators.lookup(expr.operator, operandTypes);
+    const def = context.registries.operators.resolve(expr.operator, operandTypes);
     if (def === undefined) {
       diagnostics.push({
         category: "error",
@@ -339,7 +339,7 @@ const checkFunction = (
     return { type: null, diagnostics };
   }
 
-  const funcDef = context.registries.functions.lookup(expr.name);
+  const funcDef = context.registries.functions.resolve(expr.name);
   if (funcDef === undefined) {
     diagnostics.push({
       category: "error",
@@ -431,7 +431,7 @@ const checkConversion = (
     return { type: null, diagnostics };
   }
 
-  const convDef = context.registries.conversions.lookupByName(expr.name);
+  const convDef = context.registries.conversions.resolveByName(expr.name);
   if (convDef === undefined) {
     diagnostics.push({
       category: "error",

@@ -90,7 +90,7 @@ export type Value =
 
 export interface FieldDeclaration {
   readonly name: string;
-  readonly fieldType: string;
+  readonly type: string;
 }
 
 // ---- Type Definition ----
